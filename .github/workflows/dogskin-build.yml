@@ -173,6 +173,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sed -i '' "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - name: Use the newest Xcode on this runner
+        run: |
+          XC=$(python3 -c "import glob,re;a=glob.glob('/Applications/Xcode_*.app');a.sort(key=lambda p:[int(x) for x in re.findall(r'\d+',p.split('Xcode_')[-1])]);print(a[-1] if a else '')")
+          if [ -n "$XC" ]; then echo "Using $XC"; sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: "10.0.x" }
       - name: Install workloads
@@ -195,6 +201,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sed -i '' "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - name: Use the newest Xcode on this runner
+        run: |
+          XC=$(python3 -c "import glob,re;a=glob.glob('/Applications/Xcode_*.app');a.sort(key=lambda p:[int(x) for x in re.findall(r'\d+',p.split('Xcode_')[-1])]);print(a[-1] if a else '')")
+          if [ -n "$XC" ]; then echo "Using $XC"; sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: "10.0.x" }
       - name: Install workloads
