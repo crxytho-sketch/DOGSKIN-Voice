@@ -1,0 +1,17 @@
+pack.name=§6DOGSKIN Voice§r - Server Link (WebSocket) (RP)
+pack.description=ตัวเชื่อมแบบ /wsserver สำหรับโลกเล่นคนเดียวหรือโลกเล็ก | อิงจาก VoiceCraft (GPL-3.0)
+VcMcApi.Status.Broadcast.Connected=§6[DOGSKIN] §aเชื่อมต่อระบบเสียงแล้ว!
+VcMcApi.Status.Broadcast.Disconnected=§6[DOGSKIN] §cระบบเสียงหลุดการเชื่อมต่อ!
+VcMcApi.Status.Broadcast.PlayerConnected=§6[DOGSKIN] §a%1 เข้าระบบเสียงแล้ว!
+VcMcApi.Status.Broadcast.PlayerDisconnected=§6[DOGSKIN] §e%1 ออกจากระบบเสียง
+
+VcMcApi.Status.Connected=§aเชื่อมต่อสำเร็จ!
+VcMcApi.Status.Connecting=§eกำลังเชื่อมต่อ...
+VcMcApi.Status.Disconnected=§cหลุดการเชื่อมต่อ - สาเหตุ: %1
+
+VcMcApi.DisconnectReason.Manual=ตัดการเชื่อมต่อเอง
+VcMcApi.DisconnectReason.Timeout=หมดเวลาเชื่อมต่อ
+VcMcApi.DisconnectReason.InvalidLoginToken=Login Key ไม่ถูกต้อง
+VcMcApi.DisconnectReason.IncompatibleVersion=เวอร์ชันไม่ตรงกัน
+VcMcApi.DisconnectReason.Shutdown=เซิร์ฟเวอร์เสียงปิดอยู่
+VcMcApi.DisconnectReason.Error=เกิดข้อผิดพลาดระหว่างเชื่อมต่อ

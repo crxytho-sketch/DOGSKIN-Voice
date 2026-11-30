@@ -1,0 +1,66 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": [
+      "DOGSKIN",
+      "SineVector241",
+      "Miniontoby"
+    ],
+    "license": "GPL-3.0 (based on VoiceCraft.Addon)"
+  },
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "min_engine_version": [
+      1,
+      21,
+      20
+    ],
+    "uuid": "c15ec24e-705e-5f96-b6e6-86c1b3e30cab",
+    "version": [
+      1,
+      7,
+      1
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "a043c989-4525-5e6c-a130-fc0add068324",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "074c1904-a03b-5827-b0fe-fa3c2bf1a0db",
+      "entry": "scripts/main.js",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.8.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.1.0"
+    },
+    {
+      "uuid": "15ab8b68-7046-5d94-b0c7-afdea627fd12",
+      "version": [
+        1,
+        7,
+        1
+      ]
+    }
+  ]
+}

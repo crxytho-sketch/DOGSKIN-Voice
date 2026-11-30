@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOGSKIN Voice</title>
+<meta name="description" content="DOGSKIN Voice ระบบคุยด้วยเสียงตามระยะสำหรับ Minecraft Bedrock ฟรีและโอเพนซอร์ส">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;600&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: playful game site at night, friendly Thai, short sentences, no hype.
+IDEA: a Minecraft night scene where a voice travels as rings and only reaches players inside the circle.
+PICTURE: pixel SVG world: grass blocks, three blocky players, orange voice rings from the speaker.
+COLOUR and TYPE: night violet #16131f dominant, DOGSKIN orange #f58c28 support, cream #fff0dc accent; Mitr titles, IBM Plex Sans Thai body, Pixelify Sans for the wordmark.
+LAYOUT: sticky nav, hero scene band, downloads by device, player steps, owner steps with copyable commands, FAQ, credits footer.
+*/
+:root{color-scheme:dark;--bg:#16131f;--bg2:#1f1a2c;--bg3:#2a2340;--ink:#f4ecff;--mute:#b8aecb;--or:#f58c28;--or2:#ffb065;--cr:#fff0dc;--grass:#5fae3c;--line:#3a3150}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--or2)}
+h1,h2,h3{font-family:Mitr,"IBM Plex Sans Thai",sans-serif;font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:20px}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(40px,6vw,88px) max(5vw,16px)}
+.lede{color:var(--mute);font-size:17px;max-width:62ch;margin-top:14px}
+/* nav */
+nav{position:sticky;top:0;z-index:5;background:rgba(22,19,31,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:700 22px "Pixelify Sans",monospace;margin-right:auto}
+.brand svg{width:34px;height:34px}
+nav .links{display:flex;gap:4px;flex-wrap:wrap}
+nav .links a{color:var(--mute);text-decoration:none;padding:10px 12px;border-radius:8px;font-size:15px}
+nav .links a:hover,nav .links a:focus-visible{color:var(--ink);background:var(--bg3)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:10px;font:600 16px Mitr,sans-serif;text-decoration:none;border:0;cursor:pointer;color:#1a1208;background:var(--or);box-shadow:0 4px 0 #a9560f}
+.btn:hover{background:var(--or2)}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a9560f}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 2px var(--or)}
+:focus-visible{outline:3px solid var(--cr);outline-offset:3px}
+/* hero */
+.hero{background:linear-gradient(180deg,#120f1b 0%,#1d1730 100%)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.hero .note{margin-top:18px;color:var(--mute);font-size:14px}
+.scene{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;box-shadow:0 0 0 2px var(--line),0 24px 60px rgba(0,0,0,.45)}
+.scene svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.ring{fill:none;stroke:var(--or);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}
+.ring.r2{animation-delay:.8s}.ring.r3{animation-delay:1.6s}
+@keyframes pulse{from{transform:scale(.15);opacity:.95}to{transform:scale(1);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ring{animation:none;opacity:.5}html{scroll-behavior:auto}}
+.tag{font:600 13px "IBM Plex Sans Thai",sans-serif}
+/* downloads */
+.dl{background:var(--bg2)}
+.plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:32px}
+.plat{background:var(--bg);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 2px var(--line)}
+.plat.me{box-shadow:inset 0 0 0 3px var(--or)}
+.plat .me-tag{display:none;align-self:flex-start;background:var(--or);color:#1a1208;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px}
+.plat.me .me-tag{display:inline-block}
+.plat p{color:var(--mute);font-size:15px;flex:1}
+.plat .btn{width:100%}
+.repo-warn{margin-top:18px;padding:12px 16px;border-radius:10px;background:var(--bg3);color:var(--mute);font-size:14px}
+.repo-warn[hidden]{display:none}
+/* steps */
+.steps{list-style:none;padding:0;margin:36px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding-top:58px}
+.steps li::before{content:counter(s);position:absolute;top:0;left:0;width:44px;height:44px;display:grid;place-items:center;background:var(--or);color:#1a1208;font:700 22px "Pixelify Sans",monospace;box-shadow:4px 4px 0 #a9560f}
+.steps p{color:var(--mute);margin-top:8px}
+.chat{margin-top:12px;background:rgba(0,0,0,.55);padding:10px 12px;font:15px/1.4 ui-monospace,Menlo,monospace;color:#fff;border-left:4px solid var(--grass)}
+.chat .g{color:#7ee06a}.chat .o{color:var(--or2)}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 36px;margin-top:40px}
+.feat{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px}
+.feat svg{width:40px;height:40px}
+.feat p{color:var(--mute);font-size:15px;margin-top:4px}
+/* owners */
+.own{background:var(--bg2)}
+.cmd{margin-top:12px;display:flex;align-items:stretch;background:#0d0b13;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.cmd code{flex:1;padding:12px 14px;font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--cr);overflow-wrap:anywhere}
+.cmd button{flex:none;min-width:72px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--or2);font:600 14px "IBM Plex Sans Thai",sans-serif;cursor:pointer;border-radius:0 10px 10px 0}
+.cmd button:hover{background:var(--bg3)}
+.ports{margin-top:28px;width:100%;border-collapse:collapse;font-size:15px}
+.ports th,.ports td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ports th{color:var(--mute);font-weight:600}
+.ports td:first-child{white-space:nowrap;font-family:ui-monospace,Menlo,monospace;color:var(--cr)}
+/* faq */
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:500 18px Mitr,sans-serif;list-style:none;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";color:var(--or);font:700 22px "Pixelify Sans",monospace;width:18px}
+details[open] summary::before{content:"−"}
+details p{color:var(--mute);padding:0 0 16px 30px;max-width:72ch}
+.faq{max-width:860px;margin-top:24px}
+footer{padding:36px max(5vw,16px);border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:16px 32px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav .links{width:100%;overflow-x:auto;flex-wrap:nowrap}nav .links a{flex:none}.hero .cta .btn{flex:1}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#top"><svg class="dog" viewBox="0 0 16 16" aria-hidden="true"></svg>DOGSKIN</a>
+  <div class="links">
+    <a href="#download">ดาวน์โหลด</a><a href="#how">วิธีใช้</a><a href="#owners">เจ้าของเซิร์ฟ</a><a href="#faq">คำถาม</a><a class="src" href="#">ซอร์สโค้ด</a>
+  </div>
+</div></nav>
+
+<header class="hero band" id="top"><div class="wrap">
+  <div>
+    <h1>เดินเข้าใกล้ก็ได้ยิน เดินห่างเสียงก็จางไป</h1>
+    <p class="lede">DOGSKIN Voice เป็นระบบไมค์ตามระยะสำหรับ Minecraft Bedrock ใช้ได้ทั้งมือถือ, PC และ Mac ผู้เล่นแค่กดลิงก์เข้าห้องเสียงแล้วกดยืนยันในเกม ไม่ต้องพิมพ์คำสั่งอะไรเลย</p>
+    <div class="cta"><a class="btn" href="#download">โหลดแอปฟรี</a><a class="btn ghost" href="#owners">ติดตั้งบนเซิร์ฟเวอร์</a></div>
+    <p class="note">ฟรีและเปิดซอร์ส · ไม่ต้องล็อกอิน · ไม่ต้องพิมพ์คำสั่ง · มีเสียง 3D, เสียงก้องในถ้ำ และเสียงอู้อี้ใต้น้ำ</p>
+  </div>
+  <div class="scene">
+    <svg viewBox="0 0 640 400" role="img" aria-label="ภาพผู้เล่นพูด เสียงกระจายเป็นวง ผู้เล่นในวงได้ยิน ผู้เล่นนอกวงไม่ได้ยิน">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e0b1a"/><stop offset="1" stop-color="#2b2050"/></linearGradient>
+        <g id="grass"><rect width="32" height="32" fill="#7a4f2c"/><rect width="32" height="9" fill="#5fae3c"/><rect y="9" width="8" height="4" fill="#5fae3c"/><rect x="18" y="9" width="6" height="5" fill="#5fae3c"/><rect x="6" y="18" width="4" height="4" fill="#5e3b20"/><rect x="22" y="24" width="4" height="4" fill="#94653d"/></g>
+        <g id="dirt"><rect width="32" height="32" fill="#6b4425"/><rect x="4" y="6" width="4" height="4" fill="#553419"/><rect x="20" y="16" width="4" height="4" fill="#83582f"/></g>
+      </defs>
+      <rect width="640" height="400" fill="url(#sky)"/>
+      <g id="stars" fill="#fff0dc"></g>
+      <rect x="520" y="42" width="44" height="44" fill="#fff0dc"/><rect x="528" y="50" width="10" height="10" fill="#e6d6bf"/><rect x="546" y="66" width="8" height="8" fill="#e6d6bf"/>
+      <path d="M0 270h64v-32h64v-24h96v24h64v-40h96v40h64v-16h96v16h96v32H0z" fill="#241b40"/>
+      <g id="ground"></g>
+      <circle class="ring" cx="168" cy="236" r="200"/><circle class="ring r2" cx="168" cy="236" r="200"/><circle class="ring r3" cx="168" cy="236" r="200"/>
+      <circle cx="168" cy="236" r="200" fill="none" stroke="#f58c28" stroke-width="2" stroke-dasharray="6 8" opacity=".55"/>
+      <use href="#p1" x="148" y="208"/>
+      <use href="#p2" x="300" y="208"/>
+      <use href="#p3" x="520" y="208"/>
+      <defs>
+        <g id="body"><rect x="4" y="24" width="32" height="34"/><rect x="4" y="58" width="15" height="30" fill="#2f3b78"/><rect x="21" y="58" width="15" height="30" fill="#2f3b78"/><rect x="-6" y="26" width="10" height="28" fill="#c79472"/><rect x="36" y="26" width="10" height="28" fill="#c79472"/></g>
+        <g id="p1"><use href="#body" fill="#f58c28"/><rect x="4" y="-8" width="32" height="32" fill="#c79472"/><rect x="4" y="-8" width="32" height="10" fill="#3b2614"/><rect x="11" y="6" width="5" height="5" fill="#1a1208"/><rect x="24" y="6" width="5" height="5" fill="#1a1208"/><rect x="15" y="16" width="10" height="4" fill="#7a3b2a"/></g>
+        <g id="p2"><use href="#body" fill="#4aa3df"/><rect x="4" y="-8" width="32" height="32" fill="#e8b98e"/><rect x="4" y="-8" width="32" height="8" fill="#e8d36a"/><rect x="11" y="6" width="5" height="5" fill="#1a1208"/><rect x="24" y="6" width="5" height="5" fill="#1a1208"/></g>
+        <g id="p3" opacity=".55"><use href="#body" fill="#8f8aa3"/><rect x="4" y="-8" width="32" height="32" fill="#b59a84"/><rect x="4" y="-8" width="32" height="8" fill="#4b3a2d"/><rect x="11" y="8" width="5" height="2" fill="#1a1208"/><rect x="24" y="8" width="5" height="2" fill="#1a1208"/></g>
+      </defs>
+      <g class="tag">
+        <rect x="112" y="150" width="112" height="28" rx="4" fill="#f58c28"/><text x="168" y="169" text-anchor="middle" fill="#1a1208">กำลังพูด…</text>
+        <rect x="266" y="150" width="108" height="28" rx="4" fill="#fff0dc"/><text x="320" y="169" text-anchor="middle" fill="#1a1208">ได้ยินชัด</text>
+        <rect x="474" y="150" width="132" height="28" rx="4" fill="#2a2340"/><text x="540" y="169" text-anchor="middle" fill="#b8aecb">ไกลเกิน ไม่ได้ยิน</text>
+      </g>
+    </svg>
+  </div>
+</div></header>
+
+<section class="dl band" id="download"><div class="wrap">
+  <h2>โหลดแอปสำหรับผู้เล่น</h2>
+  <p class="lede">เลือกตามเครื่องที่ใช้คุย ถ้าเล่นบนมือถือ Android ลงแอปในเครื่องเดียวกันได้เลย แอปจะทำงานเบื้องหลังระหว่างที่สลับไปเล่นเกม</p>
+  <div class="plats" id="plats"></div>
+  <p class="repo-warn" id="repoWarn" hidden>ลิงก์ดาวน์โหลดยังไม่ได้ตั้งค่า เจ้าของเว็บให้ใส่ชื่อ repo ในบรรทัด <code>const REPO</code> ของไฟล์นี้ (ถ้าเปิดเว็บผ่าน GitHub Pages ระบบจะหาให้เอง)</p>
+</div></section>
+
+<section class="band" id="how"><div class="wrap">
+  <h2>เริ่มคุยได้ใน 3 ขั้น</h2>
+  <ol class="steps">
+    <li><h3>ลงแอป DOGSKIN Voice</h3><p>โหลดจากด้านบน เปิดแอปแล้วอนุญาตให้ใช้ไมโครโฟน</p></li>
+    <li><h3>กดลิงก์เข้าห้องเสียง</h3><p>เปิดลิงก์ที่เซิร์ฟให้มา ใส่ชื่อ Xbox แล้วกด "เข้าห้องเสียง" แอปจะเปิดและเชื่อมต่อให้เอง ถ้าจะย้ายเซิร์ฟก็แค่กดลิงก์ของเซิร์ฟใหม่</p></li>
+    <li><h3>กดยืนยันในเกม</h3><p>เข้าเกมแล้วจะมีหน้าต่างเด้งขึ้นมา กด "ยืนยัน" ครั้งแรกครั้งเดียว ครั้งต่อไประบบจะเชื่อมให้อัตโนมัติ ไม่ต้องพิมพ์อะไรในแชท</p>
+      <div class="chat"><span class="g">[DOGSKIN] เชื่อมแอปเสียงกับตัวละครแล้ว คุยได้เลย!</span></div></li>
+  </ol>
+  <div class="feats" id="feats"></div>
+</div></section>
+
+<section class="own band" id="owners"><div class="wrap">
+  <h2>สำหรับเจ้าของเซิร์ฟเวอร์</h2>
+  <p class="lede">ใช้กับ Bedrock Dedicated Server บน VPS หรือเครื่องที่เปิดเซิร์ฟเอง (ใช้กับ Realms ไม่ได้) ไฟล์ที่ต้องโหลดคือ <b>DOGSKIN-Server</b> กับ <b>DOGSKIN-BDS-Kit</b> จากหน้า Releases คู่มือฉบับเต็มอยู่ในไฟล์ README ที่มากับเซิร์ฟเวอร์</p>
+  <ol class="steps">
+    <li><h3>เปิดเซิร์ฟเวอร์เสียง</h3><p>แตกไฟล์บน VPS แล้วรัน ตั้งรหัสลับของคุณเอง</p>
+      <div class="cmd"><code>./dogskin-server --language th-TH --server-key รหัสลับ</code><button type="button">คัดลอก</button></div>
+      <div class="cmd"><code>sudo ufw allow 9050/udp</code><button type="button">คัดลอก</button></div></li>
+    <li><h3>ลงแอดออนบน BDS</h3><p>แตก DOGSKIN-BDS-Kit ทับโฟลเดอร์ BDS เปลี่ยนชื่อ worlds/YOUR_WORLD ให้ตรงกับชื่อโลก เปิด Beta APIs ให้โลกนั้น แล้วรีสตาร์ต</p></li>
+    <li><h3>เชื่อมเกมกับเสียง</h3><p>เข้าเกมด้วยบัญชี OP แล้วพิมพ์คำสั่งนี้ จากนั้นเข้า /vcsettings แล้วเปิด Auto Connect ให้ต่อเองทุกครั้งที่รีสตาร์ต</p>
+      <div class="cmd"><code>/vcconnect "http://127.0.0.1:9050" "รหัสลับ"</code><button type="button">คัดลอก</button></div></li>
+    <li><h3>แจกลิงก์เข้าห้องเสียง</h3><p>สร้างลิงก์ของเซิร์ฟคุณแล้วแปะใน Discord หรือเว็บ ผู้เล่นกดลิงก์เดียวก็เข้าห้องเสียงได้ มี QR ให้ด้วย</p>
+      <a class="btn" style="margin-top:12px" href="join.html">สร้างลิงก์เข้าห้องเสียง</a></li>
+  </ol>
+  <table class="ports">
+    <thead><tr><th>พอร์ต</th><th>ใช้ทำอะไร</th><th>ต้องเปิดให้คนนอกเข้าไหม</th></tr></thead>
+    <tbody>
+      <tr><td>9050/UDP</td><td>เสียงของผู้เล่นทุกคน</td><td>ต้องเปิด</td></tr>
+      <tr><td>9050/TCP</td><td>แอดออนคุยกับเซิร์ฟเวอร์เสียง (127.0.0.1)</td><td>ไม่ต้อง ถ้าอยู่เครื่องเดียวกับ BDS</td></tr>
+      <tr><td>19132/UDP</td><td>ตัวเกม Bedrock ตามปกติ</td><td>เปิดอยู่แล้ว</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap">
+  <h2>คำถามที่เจอบ่อย</h2>
+  <div class="faq">
+    <details><summary>ต้องเสียเงินไหม</summary><p>ไม่ต้องครับ ทั้งแอปและเซิร์ฟเวอร์ฟรีหมด ซอร์สโค้ดเปิดให้ดูได้ภายใต้สัญญาอนุญาต GPL-3.0 เจ้าของเซิร์ฟเวอร์เสียค่าใช้จ่ายแค่ค่า VPS ของตัวเองเท่านั้น</p></details>
+    <details><summary>iPhone / iPad ใช้ได้ไหม</summary><p>ได้ครับ แต่ตอนนี้ยังไม่ได้ขึ้น App Store ต้องติดตั้งไฟล์ .ipa ผ่าน Sideloadly หรือ AltStore ด้วย Apple ID ของตัวเอง และต้องติดตั้งใหม่ทุก 7 วัน</p></details>
+    <details><summary>เล่นบน Xbox / PlayStation / Switch ได้ไหม</summary><p>เกมเล่นบนเครื่องคอนโซลได้ แต่ต้องเปิดแอป DOGSKIN Voice บนมือถือหรือ PC ข้าง ๆ แทน เพราะคอนโซลลงแอปเสริมไม่ได้</p></details>
+    <details><summary>ใช้กับ Realms ได้ไหม</summary><p>ไม่ได้ครับ ระบบต้องใช้โมดูล @minecraft/server-net ที่มีเฉพาะบน Bedrock Dedicated Server เท่านั้น</p></details>
+    <details><summary>กดยืนยันในเกมแล้วยังไม่ได้ยินเสียง / หน้าต่างไม่เด้ง</summary><p>เช็กว่าชื่อ Xbox ที่ใส่ในหน้าเข้าห้องเสียงตรงกับชื่อในเกม ถ้ายังไม่ได้ ให้พิมพ์ /vcbind ตามรหัส 5 ตัวที่แอปแสดง ซึ่งใช้ได้เสมอเป็นทางสำรอง</p></details>
+    <details><summary>เชื่อมต่อไม่ได้ ทำยังไงดี</summary><p>ส่วนใหญ่เกิดจากยังไม่ได้เปิดพอร์ต UDP 9050 บน VPS อีกสาเหตุที่เจอบ่อยคือแอปกับเซิร์ฟเวอร์มาจากคนละเวอร์ชัน ให้โหลดทั้งสองอย่างจาก release เดียวกัน</p></details>
+    <details><summary>ระยะเสียงกี่บล็อก ปรับได้ไหม</summary><p>ค่าเริ่มต้นคือ 30 บล็อก แอดมินปรับได้ในไฟล์ ServerProperties.json หรือในเกมผ่าน /vcsettings → Effects</p></details>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>DOGSKIN Voice ดัดแปลงจาก <a href="https://github.com/AvionBlock/VoiceCraft">VoiceCraft</a> ของ SineVector241, Miniontoby และผู้ร่วมพัฒนา · สัญญาอนุญาต GPL-3.0</span>
+  <a class="src" href="#">ซอร์สโค้ด DOGSKIN</a>
+</div></footer>
+
+<script>
+{
+// Set this if the site is not hosted on GitHub Pages, e.g. "yourname/DOGSKIN-Voice"
+const REPO = "";
+
+const DOG = ["................",".OO..........OO.",".ODO........ODO.",".ODDO......ODDO.",".OOOOOOOOOOOOOO.","OOOOOOOOOOOOOOOO","OOOWKOOOOOOWKOOO","OOOKKOOOOOOKKOOO","OOOOOOWWWWOOOOOO","OOOOOWWWWWWOOOOO",".OOOWWWKKWWWOOO.",".OOWWWWKKWWWWOO.","..OWWWKWWKWWWO..","...WWWWPPWWWW...","....WWWWWWWW....","................"];
+const COL = {O:"#f58c28",D:"#b25414",W:"#fff0dc",K:"#181416",P:"#f06078"};
+const dogRects = DOG.map((row,y)=>[...row].map((c,x)=>COL[c]?`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${COL[c]}"/>`:"").join("")).join("");
+document.querySelectorAll("svg.dog").forEach(s=>{s.innerHTML=dogRects;s.style.shapeRendering="crispEdges"});
+try{
+  const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
+  DOG.forEach((row,y)=>[...row].forEach((ch,x)=>{if(COL[ch]){g.fillStyle=COL[ch];g.fillRect(x*4,y*4,4,4)}}));
+  const l=document.createElement("link");l.rel="icon";l.href=c.toDataURL();document.head.appendChild(l);
+}catch(e){}
+
+// scene: ground blocks + stars
+let ground="";
+for(let x=0;x<640;x+=32){ground+=`<use href="#grass" x="${x}" y="296"/><use href="#dirt" x="${x}" y="328"/><use href="#dirt" x="${x}" y="360"/>`}
+document.getElementById("ground").innerHTML=ground;
+let stars="";const pts=[[30,30],[90,70],[150,24],[210,96],[260,40],[330,80],[380,22],[440,60],[480,110],[600,120],[620,30],[60,130],[300,140],[410,150]];
+pts.forEach(([x,y],i)=>stars+=`<rect x="${x}" y="${y}" width="${i%3?3:5}" height="${i%3?3:5}" opacity="${.5+(i%4)/8}"/>`);
+document.getElementById("stars").innerHTML=stars;
+
+// repository detection for download links
+let repo=REPO;
+if(!repo && location.hostname.endsWith(".github.io")){
+  const owner=location.hostname.split(".")[0];const name=location.pathname.split("/").filter(Boolean)[0];
+  repo=name?`${owner}/${name}`:`${owner}/${owner}.github.io`;
+}
+const base=repo?`https://github.com/${repo}`:"";
+const dl=f=>base?`${base}/releases/latest/download/${f}`:"#download";
+document.getElementById("repoWarn").hidden=!!repo;
+document.querySelectorAll("a.src").forEach(a=>{a.href=base||"https://github.com/AvionBlock/VoiceCraft"});
+
+const ua=navigator.userAgent;
+const me=/Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)?"ios":/Mac/i.test(ua)?"mac":/Win/i.test(ua)?"win":/Linux/i.test(ua)?"linux":"";
+const plats=[
+  {id:"android",name:"Android",desc:"มือถือและแท็บเล็ต Android (ARM64) โหลดไฟล์ .apk แล้วกดติดตั้ง",file:"DOGSKIN-Voice-Android.apk",btn:"โหลด APK"},
+  {id:"win",name:"Windows",desc:"Windows 10/11 แตกไฟล์ zip แล้วเปิด DOGSKIN Voice.exe",file:"DOGSKIN-Voice-Windows-x64.zip",btn:"โหลดสำหรับ Windows"},
+  {id:"ios",name:"iPhone / iPad",desc:"ไฟล์ .ipa สำหรับติดตั้งผ่าน Sideloadly หรือ AltStore (ดูวิธีในส่วนคำถาม)",file:"DOGSKIN-Voice-iOS-unsigned.ipa",btn:"โหลด IPA"},
+  {id:"mac",name:"macOS",desc:"Mac ชิป Apple Silicon เปิดไฟล์ .dmg แล้วลากแอปไปไว้ที่ Applications",file:"DOGSKIN-Voice-macOS.dmg",btn:"โหลดสำหรับ Mac"},
+  {id:"linux",name:"Linux",desc:"x64 แตกไฟล์แล้วรัน dogskin-voice",file:"DOGSKIN-Voice-Linux-x64.tar.gz",btn:"โหลดสำหรับ Linux"}
+];
+plats.sort((a,b)=>(b.id===me)-(a.id===me));
+document.getElementById("plats").innerHTML=plats.map(p=>`<div class="plat${p.id===me?" me":""}"><span class="me-tag">เครื่องของคุณ</span><h3>${p.name}</h3><p>${p.desc}</p><a class="btn${p.id===me?"":" ghost"}" href="${dl(p.file)}">${p.btn}</a></div>`).join("");
+
+const ico=(paths)=>`<svg viewBox="0 0 10 10" aria-hidden="true" style="shape-rendering:crispEdges">${paths}</svg>`;
+const feats=[
+  ["เสียงตามระยะ","ยิ่งใกล้ยิ่งดัง ห่างเกิน 30 บล็อก (ปรับได้) ก็ไม่ได้ยิน",ico('<rect x="4" y="4" width="2" height="2" fill="#f58c28"/><rect x="2" y="2" width="6" height="1" fill="#ffb065"/><rect x="2" y="7" width="6" height="1" fill="#ffb065"/><rect x="2" y="3" width="1" height="4" fill="#ffb065"/><rect x="7" y="3" width="1" height="4" fill="#ffb065"/><rect x="0" y="0" width="10" height="1" fill="#6b5a8a"/><rect x="0" y="9" width="10" height="1" fill="#6b5a8a"/><rect x="0" y="0" width="1" height="10" fill="#6b5a8a"/><rect x="9" y="0" width="1" height="10" fill="#6b5a8a"/>')],
+  ["เสียง 3D","รู้ทิศทางว่าเพื่อนอยู่ซ้ายหรือขวา หันหน้าแล้วเสียงก็เปลี่ยนตาม",ico('<rect x="0" y="3" width="3" height="4" fill="#fff0dc"/><rect x="3" y="2" width="1" height="6" fill="#fff0dc"/><rect x="5" y="4" width="1" height="2" fill="#f58c28"/><rect x="7" y="2" width="1" height="6" fill="#f58c28"/><rect x="9" y="1" width="1" height="8" fill="#ffb065"/>')],
+  ["ถ้ำก้อง ใต้น้ำอู้อี้","เสียงเปลี่ยนตามที่อยู่ในเกม และแยกกันตามมิติ Overworld, Nether, End",ico('<rect x="0" y="6" width="10" height="4" fill="#3a7bd5"/><rect x="0" y="5" width="10" height="1" fill="#7fb6ff"/><rect x="3" y="1" width="4" height="4" fill="#c79472"/><rect x="4" y="2" width="1" height="1" fill="#1a1208"/><rect x="6" y="7" width="1" height="1" fill="#fff0dc"/><rect x="8" y="8" width="1" height="1" fill="#fff0dc"/>')],
+  ["ไอคอนไมค์บนหัว","เห็นว่าใครกำลังพูด และใครยังไม่ได้ต่อแอป",ico('<rect x="3" y="0" width="4" height="6" fill="#f58c28"/><rect x="1" y="4" width="1" height="3" fill="#fff0dc"/><rect x="8" y="4" width="1" height="3" fill="#fff0dc"/><rect x="2" y="7" width="6" height="1" fill="#fff0dc"/><rect x="4" y="8" width="2" height="2" fill="#fff0dc"/>')],
+  ["กดพูด หรือพูดแล้วติดเอง","เลือกได้ทั้ง Push-to-talk และตรวจจับเสียงอัตโนมัติ มีตัดเสียงรบกวนในตัว",ico('<rect x="1" y="2" width="8" height="6" fill="#2a2340"/><rect x="1" y="2" width="8" height="1" fill="#6b5a8a"/><rect x="3" y="4" width="4" height="2" fill="#f58c28"/>')],
+  ["แอดมินคุมได้","/vcsettings ใช้ mute, deafen, kick ผู้เล่น ปรับเอฟเฟกต์ และตั้งให้เชื่อมต่ออัตโนมัติ",ico('<rect x="4" y="0" width="2" height="2" fill="#ffd34d"/><rect x="2" y="2" width="6" height="2" fill="#ffd34d"/><rect x="3" y="4" width="4" height="4" fill="#f58c28"/><rect x="1" y="8" width="8" height="2" fill="#fff0dc"/>')]
+];
+document.getElementById("feats").innerHTML=feats.map(([t,d,i])=>`<div class="feat">${i}<div><h3>${t}</h3><p>${d}</p></div></div>`).join("");
+
+document.querySelectorAll(".cmd button").forEach(b=>b.addEventListener("click",async()=>{
+  const text=b.previousElementSibling.textContent;
+  try{await navigator.clipboard.writeText(text);b.textContent="คัดลอกแล้ว"}
+  catch(e){const r=document.createRange();r.selectNodeContents(b.previousElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="กด Ctrl+C"}
+  setTimeout(()=>b.textContent="คัดลอก",1800);
+}));
+}
+</script>
+</body>
+</html>

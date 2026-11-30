@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <!--If you are willing to use Windows/MacOS native APIs you will need to create 3 projects.
+        One for Windows with net10.0-windows TFM, one for MacOS with net10.0-macos and one with net10.0 TFM for Linux.-->
+        <TargetFramework>net10.0-macos</TargetFramework>
+        <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
+        <AssemblyName>DOGSKIN</AssemblyName>
+        <ApplicationTitle>DOGSKIN Voice</ApplicationTitle>
+        <ApplicationId>com.dogskin.voice</ApplicationId>
+        <InfoPlist>Info.plist</InfoPlist>
+        <ApplicationVersion>$(Version)</ApplicationVersion>
+        <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+        <ValidateXcodeVersion>false</ValidateXcodeVersion>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsAotCompatible>true</IsAotCompatible>
+        <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_IsPublishing)' == 'yes'">
+        <UseSharedCompilation>false</UseSharedCompilation>
+        <PublishTrimmed>true</PublishTrimmed>
+        <SelfContained>true</SelfContained>
+        <TrimMode>link</TrimMode>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Desktop"/>
+        <PackageReference Include="SharpHook"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\VoiceCraft.Client\VoiceCraft.Client.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <BundleResource Include="Resources\AppIcon.icns">
+            <Link>AppIcon.icns</Link>
+        </BundleResource>
+    </ItemGroup>
+</Project>

@@ -1,0 +1,18 @@
+pack.name=§6DOGSKIN Voice§r - Server Link (HTTP) (RP)
+pack.description=DOGSKIN proximity voice chat. Based on VoiceCraft (GPL-3.0)
+
+VcMcApi.Status.Broadcast.Connected=§6[DOGSKIN] §aConnected!
+VcMcApi.Status.Broadcast.Disconnected=§6[DOGSKIN] §cDisconnected!
+VcMcApi.Status.Broadcast.PlayerConnected=§6[DOGSKIN] §a%1 Has Connected!
+VcMcApi.Status.Broadcast.PlayerDisconnected=§6[DOGSKIN] §e%1 Has Disconnected!
+
+VcMcApi.Status.Connected=§aSuccessfully Connected!
+VcMcApi.Status.Connecting=§eConnecting...
+VcMcApi.Status.Disconnected=§cDisconnected - Reason: %1
+
+VcMcApi.DisconnectReason.Manual=Manual Disconnection
+VcMcApi.DisconnectReason.Timeout=Timeout
+VcMcApi.DisconnectReason.InvalidLoginToken=Invalid Login Token
+VcMcApi.DisconnectReason.IncompatibleVersion=Incompatible Version
+VcMcApi.DisconnectReason.Shutdown=Server Shutdown
+VcMcApi.DisconnectReason.Error=An error occurred while trying to connect

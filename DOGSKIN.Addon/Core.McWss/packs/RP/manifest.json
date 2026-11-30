@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": [
+      "DOGSKIN",
+      "SineVector241"
+    ],
+    "license": "GPL-3.0 (based on VoiceCraft.Addon)"
+  },
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "min_engine_version": [
+      1,
+      21,
+      20
+    ],
+    "uuid": "15ab8b68-7046-5d94-b0c7-afdea627fd12",
+    "version": [
+      1,
+      7,
+      1
+    ]
+  },
+  "modules": [
+    {
+      "description": "pack.description",
+      "type": "resources",
+      "uuid": "f36325b1-3d61-5df1-bdca-0786cdac45fb",
+      "version": [
+        1,
+        7,
+        1
+      ]
+    }
+  ]
+}

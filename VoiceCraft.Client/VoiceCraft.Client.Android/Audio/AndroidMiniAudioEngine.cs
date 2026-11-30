@@ -1,0 +1,423 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Android.Media;
+using SoundFlow.Abstracts;
+using SoundFlow.Abstracts.Devices;
+using SoundFlow.Backends.MiniAudio.Devices;
+using SoundFlow.Backends.MiniAudio.Enums;
+using SoundFlow.Enums;
+
+namespace VoiceCraft.Client.Android.Audio;
+
+public class AndroidMiniAudioEngine : AudioEngine
+{
+    private readonly AudioManager _audioManager;
+    private readonly List<AudioDevice> _activeDevices = [];
+
+    public AndroidMiniAudioEngine(AudioManager audioManager)
+    {
+        _audioManager = audioManager;
+        UpdateAudioDevicesInfo();
+    }
+
+    protected override void CleanupBackend()
+    {
+        foreach (var device in _activeDevices.ToList())
+        {
+            device.Dispose();
+        }
+
+        _activeDevices.Clear();
+    }
+
+    public override AudioPlaybackDevice InitializePlaybackDevice(
+        SoundFlow.Structs.DeviceInfo? deviceInfo,
+        SoundFlow.Structs.AudioFormat format,
+        DeviceConfig? config = null)
+    {
+        if (config != null && config is not MiniAudioDeviceConfig)
+            throw new ArgumentException($"config must be of type {typeof(MiniAudioDeviceConfig)}");
+        config ??= new MiniAudioDeviceConfig();
+
+        var device = new AndroidAudioPlaybackDevice(_audioManager, this, deviceInfo, format, config);
+        _activeDevices.Add(device);
+        device.OnDisposed += OnDeviceDisposing;
+        return device;
+    }
+
+    public override AudioCaptureDevice InitializeCaptureDevice(
+        SoundFlow.Structs.DeviceInfo? deviceInfo,
+        SoundFlow.Structs.AudioFormat format,
+        DeviceConfig? config = null)
+    {
+        if (config != null && config is not MiniAudioDeviceConfig)
+            throw new ArgumentException($"config must be of type {typeof(MiniAudioDeviceConfig)}");
+        config ??= new MiniAudioDeviceConfig();
+
+        var device = new AndroidAudioCaptureDevice(_audioManager, this, deviceInfo, format, config);
+        _activeDevices.Add(device);
+        device.OnDisposed += OnDeviceDisposing;
+        return device;
+    }
+
+    public override FullDuplexDevice InitializeFullDuplexDevice(
+        SoundFlow.Structs.DeviceInfo? playbackDeviceInfo,
+        SoundFlow.Structs.DeviceInfo? captureDeviceInfo,
+        SoundFlow.Structs.AudioFormat format, DeviceConfig? config = null)
+    {
+        throw new NotSupportedException("Full duplex mode is not supported by the Android audio engine.");
+    }
+
+    public override AudioCaptureDevice InitializeLoopbackDevice(
+        SoundFlow.Structs.AudioFormat format,
+        DeviceConfig? config = null)
+    {
+        throw new NotSupportedException("Loopback capture is not supported on Android.");
+    }
+
+    public override AudioPlaybackDevice SwitchDevice(
+        AudioPlaybackDevice oldDevice,
+        SoundFlow.Structs.DeviceInfo newDeviceInfo,
+        DeviceConfig? config = null)
+    {
+        var shouldRun = oldDevice.IsRunning;
+        oldDevice.Stop();
+        oldDevice.Dispose();
+
+        var next = InitializePlaybackDevice(newDeviceInfo, oldDevice.Format, config);
+        if (shouldRun)
+            next.Start();
+        return next;
+    }
+
+    public override AudioCaptureDevice SwitchDevice(
+        AudioCaptureDevice oldDevice,
+        SoundFlow.Structs.DeviceInfo newDeviceInfo,
+        DeviceConfig? config = null)
+    {
+        var shouldRun = oldDevice.IsRunning;
+        oldDevice.Stop();
+        oldDevice.Dispose();
+
+        var next = InitializeCaptureDevice(newDeviceInfo, oldDevice.Format, config);
+        if (shouldRun)
+            next.Start();
+        return next;
+    }
+
+    public override FullDuplexDevice SwitchDevice(
+        FullDuplexDevice oldDevice,
+        SoundFlow.Structs.DeviceInfo? newPlaybackInfo,
+        SoundFlow.Structs.DeviceInfo? newCaptureInfo,
+        DeviceConfig? config = null)
+    {
+        throw new NotSupportedException("Full duplex mode is not supported by the Android audio engine.");
+    }
+
+    public sealed override void UpdateAudioDevicesInfo()
+    {
+        UpdatePlaybackDevices();
+        UpdateCaptureDevices();
+    }
+
+    private void UpdatePlaybackDevices()
+    {
+        var androidPlaybackDevices = _audioManager.GetDevices(GetDevicesTargets.Outputs);
+        PlaybackDevices = androidPlaybackDevices?.Select(device => new SoundFlow.Structs.DeviceInfo()
+            { Name = $"{device.ProductName} - {device.Type}", Id = device.Id, IsDefault = false }).ToArray() ?? [];
+    }
+
+    private void UpdateCaptureDevices()
+    {
+        var androidCaptureDevices = _audioManager.GetDevices(GetDevicesTargets.Inputs);
+        CaptureDevices = androidCaptureDevices?.Select(device => new SoundFlow.Structs.DeviceInfo()
+            { Name = $"{device.ProductName} - {device.Type}", Id = device.Id, IsDefault = false }).ToArray() ?? [];
+    }
+
+    private void OnDeviceDisposing(object? sender, EventArgs e)
+    {
+        if (sender is AudioDevice device)
+        {
+            _activeDevices.Remove(device);
+        }
+    }
+}
+
+internal sealed class AndroidAudioCaptureDevice : AudioCaptureDevice
+{
+    private readonly Lock _lock = new();
+    private readonly AudioRecord _nativeRecorder;
+    private readonly float[] _buffer;
+
+    public AndroidAudioCaptureDevice(
+        AudioManager audioManager,
+        AudioEngine engine,
+        SoundFlow.Structs.DeviceInfo? deviceInfo,
+        SoundFlow.Structs.AudioFormat format,
+        DeviceConfig config) : base(engine, format, config)
+    {
+        Capability = Capability.Record;
+        Info = deviceInfo;
+
+        var deviceConfig = config as MiniAudioDeviceConfig;
+        var periodFrames = deviceConfig?.PeriodSizeInFrames switch
+        {
+            > 0 => deviceConfig.PeriodSizeInFrames,
+            _ => 960u
+        };
+        var source = deviceConfig?.AAudio?.InputPreset switch
+        {
+            AAudioInputPreset.Camcorder => AudioSource.Camcorder,
+            AAudioInputPreset.VoiceRecognition => AudioSource.VoiceRecognition,
+            AAudioInputPreset.VoiceCommunication => AudioSource.VoiceCommunication,
+            #pragma warning disable
+            AAudioInputPreset.Unprocessed => AudioSource.Unprocessed,
+            #pragma warning restore
+            _ => AudioSource.Default
+        };
+        var channelMask = Format.Channels switch
+        {
+            1 => ChannelIn.Mono,
+            2 => ChannelIn.Stereo,
+            _ => throw new NotSupportedException()
+        };
+        var periods = deviceConfig?.Periods > 0 ? deviceConfig.Periods : 3;
+        var bufferSize = periodFrames * format.Channels;
+        _buffer = new float[bufferSize];
+
+        _nativeRecorder = new AudioRecord(
+            source,
+            format.SampleRate,
+            channelMask,
+            Encoding.PcmFloat,
+            (int)(bufferSize * sizeof(float) * periods));
+        var device = audioManager.GetDevices(GetDevicesTargets.Inputs)
+            ?.FirstOrDefault(device => device.Id == deviceInfo?.Id);
+        _nativeRecorder.SetPreferredDevice(device);
+    }
+
+    public override void Start()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed || IsRunning)
+                return;
+
+            _nativeRecorder.StartRecording();
+            Task.Run(RecordingLogic);
+            IsRunning = true;
+            
+            Engine.RaiseDeviceStarted(this);
+        }
+    }
+
+    public override void Stop()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed || !IsRunning)
+                return;
+
+            if (_nativeRecorder is { RecordingState: RecordState.Recording, State: State.Initialized })
+                _nativeRecorder.Stop();
+
+            IsRunning = false;
+            
+            Engine.RaiseDeviceStopped(this);
+        }
+    }
+
+    public override void Dispose()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed) return;
+            OnDisposedHandler();
+            _nativeRecorder.Dispose();
+            IsDisposed = true;
+        }
+    }
+
+    private void RecordingLogic()
+    {
+        while (_nativeRecorder is { RecordingState: RecordState.Recording, State: State.Initialized })
+        {
+            Array.Clear(_buffer, 0, _buffer.Length);
+            var read = 0;
+            try
+            {
+                lock (_lock)
+                {
+                    read = _nativeRecorder.Read(_buffer, 0, _buffer.Length, 0);
+                }
+            }
+            catch (Exception)
+            {
+                //Do Nothing
+            }
+
+            if (read <= 0)
+                continue;
+
+            InvokeOnAudioProcessed(_buffer);
+        }
+
+        Stop();
+    }
+}
+
+internal sealed class AndroidAudioPlaybackDevice : AudioPlaybackDevice
+{
+    private readonly Lock _lock = new();
+    private readonly AudioTrack _nativePlayer;
+    private readonly float[] _buffer;
+
+    public AndroidAudioPlaybackDevice(
+        AudioManager audioManager,
+        AudioEngine engine,
+        SoundFlow.Structs.DeviceInfo? deviceInfo,
+        SoundFlow.Structs.AudioFormat format,
+        DeviceConfig config) : base(engine, format, config)
+    {
+        Capability = Capability.Playback;
+        Info = deviceInfo;
+
+        var deviceConfig = config as MiniAudioDeviceConfig;
+        var periodFrames = deviceConfig?.PeriodSizeInFrames switch
+        {
+            > 0 => deviceConfig.PeriodSizeInFrames,
+            _ => 960u
+        };
+        var usage = deviceConfig?.AAudio?.Usage switch
+        {
+            AAudioUsage.Media => AudioUsageKind.Media,
+            AAudioUsage.VoiceCommunication => AudioUsageKind.VoiceCommunication,
+            AAudioUsage.VoiceCommunicationSignalling => AudioUsageKind.VoiceCommunicationSignalling,
+            AAudioUsage.Alarm => AudioUsageKind.Alarm,
+            AAudioUsage.Notification => AudioUsageKind.Notification,
+            AAudioUsage.NotificationRingtone => AudioUsageKind.NotificationRingtone,
+            AAudioUsage.NotificationEvent => AudioUsageKind.NotificationEvent,
+            AAudioUsage.AssistanceAccessibility => AudioUsageKind.AssistanceAccessibility,
+            AAudioUsage.AssistanceNavigationGuidance => AudioUsageKind.AssistanceNavigationGuidance,
+            AAudioUsage.AssistanceSonification => AudioUsageKind.AssistanceSonification,
+            AAudioUsage.Game => AudioUsageKind.Game,
+            _ => AudioUsageKind.Unknown
+        };
+        var content = deviceConfig?.AAudio?.ContentType switch
+        {
+            AAudioContentType.Speech => AudioContentType.Speech,
+            AAudioContentType.Music => AudioContentType.Music,
+            AAudioContentType.Movie => AudioContentType.Movie,
+            AAudioContentType.Sonification => AudioContentType.Sonification,
+            _ => AudioContentType.Unknown
+        };
+        var channelMask = Format.Channels switch
+        {
+            1 => ChannelOut.Mono,
+            2 => ChannelOut.Stereo,
+            _ => throw new NotSupportedException()
+        };
+        var periods = deviceConfig?.Periods > 0 ? deviceConfig.Periods : 3;
+        var bufferSize = periodFrames * format.Channels;
+        _buffer = new float[bufferSize];
+
+        var attributes = new AudioAttributes.Builder()
+            .SetUsage(usage)!
+            .SetContentType(content)!
+            .Build()!;
+        var audioFormat = new AudioFormat.Builder()
+            .SetEncoding(Encoding.PcmFloat)!
+            .SetSampleRate(Format.SampleRate)!
+            .SetChannelMask(channelMask)
+            .Build()!;
+
+        _nativePlayer = new AudioTrack.Builder()
+            .SetAudioAttributes(attributes)
+            .SetAudioFormat(audioFormat)
+            .SetBufferSizeInBytes((int)(bufferSize * sizeof(float) * periods))
+            .SetTransferMode(AudioTrackMode.Stream)
+            .Build();
+        _nativePlayer.SetVolume(1.0f);
+
+        var device = audioManager.GetDevices(GetDevicesTargets.Outputs)
+            ?.FirstOrDefault(device => device.Id == deviceInfo?.Id);
+        _nativePlayer.SetPreferredDevice(device);
+    }
+
+    public override void Start()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed || IsRunning)
+                return;
+
+            _nativePlayer.Play();
+            Task.Run(PlaybackLogic);
+            IsRunning = true;
+            
+            Engine.RaiseDeviceStarted(this);
+        }
+    }
+
+    public override void Stop()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed || !IsRunning)
+                return;
+
+            if (_nativePlayer is { PlayState: PlayState.Playing, State: AudioTrackState.Initialized })
+            {
+                _nativePlayer.Pause();
+                _nativePlayer.Flush();
+                _nativePlayer.Stop();
+            }
+
+            IsRunning = false;
+            
+            Engine.RaiseDeviceStopped(this);
+        }
+    }
+
+    public override void Dispose()
+    {
+        lock (_lock)
+        {
+            if (IsDisposed) return;
+            OnDisposedHandler();
+            _nativePlayer.Dispose();
+            IsDisposed = true;
+        }
+    }
+
+    private void PlaybackLogic()
+    {
+        while (_nativePlayer is { PlayState: PlayState.Playing, State: AudioTrackState.Initialized })
+        {
+            Array.Clear(_buffer, 0, _buffer.Length);
+            // Process the audio graph
+            var soloed = Engine.GetSoloedComponent();
+            if (soloed != null)
+                soloed.Process(_buffer.AsSpan(), Format.Channels);
+            else
+                MasterMixer.Process(_buffer.AsSpan(), Format.Channels);
+
+            try
+            {
+                lock (_lock)
+                    _nativePlayer.Write(_buffer, 0, _buffer.Length, WriteMode.Blocking);
+                
+                Engine.RaiseAudioFramesRendered(CachedRenderEventArgs);
+            }
+            catch (Exception)
+            {
+                //Do Nothing
+            }
+        }
+
+        Stop();
+    }
+}
