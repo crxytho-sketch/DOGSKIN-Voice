@@ -12,6 +12,7 @@ import { Locales } from "./API/Locales";
 import { McApiSetEntityPropertyRequestPacket } from "./API/Network/McApiPackets/Request/McApiSetEntityPropertyRequestPacket";
 import { EventType, PropertyType } from "./API/Data/Enums";
 import { DogskinAutoLink } from "./Systems/DogskinAutoLink";
+import { DogskinMic } from "./Systems/DogskinMic";
 const cv = [
     "minecraft:stone",
     "minecraft:diorite",
@@ -25,6 +26,7 @@ const aes = new AudioEffectSystem(vc);
 let connectionAttempted = false;
 new CommandManager(vc, bs, aes);
 new DogskinAutoLink(vc, bs);
+new DogskinMic(vc, bs);
 system.beforeEvents.startup.subscribe(() => {
     system.run(() => {
         system.sendScriptEvent(`${VoiceCraft.Namespace}:eventSubscribe`, EventType[EventType.OnEffectUpdated]);

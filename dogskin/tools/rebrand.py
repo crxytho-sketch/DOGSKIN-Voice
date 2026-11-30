@@ -266,6 +266,9 @@ def rebrand_addon(addon: Path):
                         f"pack.description={th_desc} | อิงจาก VoiceCraft (GPL-3.0)"]
             if "VcMcApi." in body:
                 th_lines.append(TH_MESSAGES.strip())
+            th_file = texts / "th_TH.lang"
+            if th_file.exists():  # keep DOGSKIN additions such as item names
+                th_lines += [l for l in th_file.read_text(encoding="utf-8").splitlines() if l.startswith("item.")]
             (texts / "th_TH.lang").write_text("\n".join(th_lines) + "\n", encoding="utf-8")
             langs = json.loads((texts / "languages.json").read_text(encoding="utf-8-sig"))
             if "th_TH" not in langs:

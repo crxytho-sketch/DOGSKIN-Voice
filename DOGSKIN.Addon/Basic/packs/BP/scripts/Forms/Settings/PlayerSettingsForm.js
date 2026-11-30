@@ -37,9 +37,11 @@ export class PlayerSettingsForm {
                 this._vc.SendPacket(new McApiDestroyEntityRequestPacket(Guid.Create().toString(), entityId));
                 break;
             case 1:
+                selectedPlayer.setDynamicProperty("dogskin:adminMuted", true); // DOGSKIN: keep admin mute when the player uses the mic item
                 this._vc.SendPacket(new McApiSetEntityMuteRequestPacket(entityId, true));
                 break;
             case 2:
+                selectedPlayer.setDynamicProperty("dogskin:adminMuted", false); // DOGSKIN: keep admin mute when the player uses the mic item
                 this._vc.SendPacket(new McApiSetEntityMuteRequestPacket(entityId, false));
                 break;
             case 3:
