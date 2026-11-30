@@ -1,0 +1,269 @@
+# DOGSKIN Voice - builds every app, the voice server and the Bedrock addon,
+# then publishes them as a GitHub Release.
+#
+#  - Push a tag like v1.7.2-dogskin.1  -> full release with that name
+#  - Run manually (Actions tab > DOGSKIN Build > Run workflow):
+#      * fill in "version" (e.g. v1.0.0) -> full release, becomes "latest"
+#      * leave it empty                  -> "nightly" pre-release for testing
+#
+# Release file names never change, so links like
+#   https://github.com/<you>/<repo>/releases/latest/download/DOGSKIN-Voice-Android.apk
+# always point at the newest build.
+name: DOGSKIN Build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. v1.0.0 (empty = nightly test build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version }}
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  MSBuildEnableWorkloadResolver: "false"
+
+jobs:
+  # ------------------------------------------------------------------ voice server
+  server:
+    name: Server (${{ matrix.rid }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: linux-x64,   out: DOGSKIN-Server-Linux-x64,   exe: dogskin-server }
+          - { rid: linux-arm64, out: DOGSKIN-Server-Linux-arm64, exe: dogskin-server }
+          - { rid: win-x64,     out: DOGSKIN-Server-Windows-x64, exe: dogskin-server.exe }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Point source links at this repository (GPL)
+        run: sed -i "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Publish
+        working-directory: ./VoiceCraft.Server
+        run: dotnet publish -c Release -r ${{ matrix.rid }} -p:PublishSingleFile=true -o ../out/${{ matrix.out }}
+      - name: Rename + add notes
+        run: |
+          cd out/${{ matrix.out }}
+          src=$(ls | grep -E '^VoiceCraft\.Server(\.exe)?$' | head -n1)
+          mv "$src" "${{ matrix.exe }}"
+          chmod +x "${{ matrix.exe }}" || true
+          cp ../../dogskin/server-README.txt README.txt
+          cp ../../LICENSE.md LICENSE.md
+          cd .. && zip -qr ${{ matrix.out }}.zip ${{ matrix.out }}
+      - uses: actions/upload-artifact@v6
+        with: { name: "${{ matrix.out }}", path: "out/${{ matrix.out }}.zip" }
+
+  # ------------------------------------------------------------------ Windows app
+  client-windows:
+    name: App Windows (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Point source links at this repository (GPL)
+        shell: pwsh
+        run: (Get-Content VoiceCraft.Core/Constants.cs) -replace 'https://github.com/DOGSKIN_REPO', '${{ github.server_url }}/${{ github.repository }}' | Set-Content VoiceCraft.Core/Constants.cs
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Publish
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.Windows
+        run: dotnet publish -c Release -r win-${{ matrix.arch }} -p:PublishSingleFile=true -o ../../out/app
+      - name: Package
+        shell: pwsh
+        run: |
+          $dir = "out/DOGSKIN-Voice-Windows-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item out/app/* $dir -Recurse
+          $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notlike 'vc_redist*' } | Sort-Object Length -Descending | Select-Object -First 1
+          Rename-Item $exe.FullName "DOGSKIN Voice.exe"
+          Invoke-WebRequest -Uri "https://aka.ms/vc14/vc_redist.${{ matrix.arch }}.exe" -OutFile "$dir/vc_redist.${{ matrix.arch }}.exe"
+          Copy-Item LICENSE.md $dir
+          Compress-Archive -Path $dir -DestinationPath "out/DOGSKIN-Voice-Windows-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Voice-Windows-${{ matrix.arch }}", path: "out/DOGSKIN-Voice-Windows-${{ matrix.arch }}.zip" }
+
+  # ------------------------------------------------------------------ Linux app
+  client-linux:
+    name: App Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sed -i "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Publish
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.Linux
+        run: dotnet publish -c Release -r linux-x64 -p:PublishSingleFile=true -o ../../out/DOGSKIN-Voice-Linux-x64
+      - name: Package
+        run: |
+          cd out/DOGSKIN-Voice-Linux-x64
+          mv VoiceCraft.Client.Linux dogskin-voice && chmod +x dogskin-voice
+          cp ../../LICENSE.md .
+          cd .. && tar -czf DOGSKIN-Voice-Linux-x64.tar.gz DOGSKIN-Voice-Linux-x64
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Voice-Linux-x64", path: "out/DOGSKIN-Voice-Linux-x64.tar.gz" }
+
+  # ------------------------------------------------------------------ Android app
+  client-android:
+    name: App Android (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sed -i "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - uses: actions/setup-java@v5
+        with: { distribution: microsoft, java-version: "21" }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36.1" "platform-tools" "build-tools;36.1.0"
+      - name: Install Android workload
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.Android
+        env: { MSBuildEnableWorkloadResolver: "true" }
+        run: dotnet workload restore
+      - name: Publish APK
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.Android
+        env:
+          MSBuildEnableWorkloadResolver: "true"
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "Signing with your DOGSKIN keystore"
+            printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/dogskin.keystore"
+            dotnet publish -c Release -r android-arm64 -o ../../out/android \
+              -p:AndroidSdkDirectory="$ANDROID_HOME" \
+              -p:AndroidKeyStore=true \
+              -p:AndroidSigningKeyStore="$RUNNER_TEMP/dogskin.keystore" \
+              -p:AndroidSigningKeyAlias="$ALIAS" \
+              -p:AndroidSigningKeyPass=env:KEYSTORE_PASSWORD \
+              -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret - APK is signed with a temporary debug key. Players will have to uninstall before each update. See dogskin/BUILD-TH.md"
+            dotnet publish -c Release -r android-arm64 -o ../../out/android -p:AndroidSdkDirectory="$ANDROID_HOME"
+          fi
+      - name: Pick signed APK
+        run: |
+          apk=$(ls out/android/*-Signed.apk 2>/dev/null | head -n1)
+          [ -z "$apk" ] && apk=$(ls out/android/*.apk | head -n1)
+          cp "$apk" out/DOGSKIN-Voice-Android.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Voice-Android", path: "out/DOGSKIN-Voice-Android.apk" }
+
+  # ------------------------------------------------------------------ iOS app (unsigned, for sideloading)
+  client-ios:
+    name: App iOS (unsigned IPA)
+    runs-on: macos-26
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - run: sed -i '' "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - name: Use the newest Xcode on this runner
+        run: |
+          XC=$(python3 -c "import glob,re;a=glob.glob('/Applications/Xcode_*.app');a.sort(key=lambda p:[int(x) for x in re.findall(r'\d+',p.split('Xcode_')[-1])]);print(a[-1] if a else '')")
+          if [ -n "$XC" ]; then echo "Using $XC"; sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Install workloads
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.iOS
+        env: { MSBuildEnableWorkloadResolver: "true" }
+        run: dotnet workload restore
+      - name: Publish IPA
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.iOS
+        env: { MSBuildEnableWorkloadResolver: "true" }
+        run: dotnet publish -c Release -r ios-arm64 -p:BuildIpa=true -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -o ../../out/ios
+      - run: cp "$(ls out/ios/*.ipa | head -n1)" out/DOGSKIN-Voice-iOS-unsigned.ipa
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Voice-iOS", path: "out/DOGSKIN-Voice-iOS-unsigned.ipa" }
+
+  # ------------------------------------------------------------------ macOS app
+  client-macos:
+    name: App macOS (arm64)
+    runs-on: macos-26
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - run: sed -i '' "s#https://github.com/DOGSKIN_REPO#${{ github.server_url }}/${{ github.repository }}#g" VoiceCraft.Core/Constants.cs
+      - name: Use the newest Xcode on this runner
+        run: |
+          XC=$(python3 -c "import glob,re;a=glob.glob('/Applications/Xcode_*.app');a.sort(key=lambda p:[int(x) for x in re.findall(r'\d+',p.split('Xcode_')[-1])]);print(a[-1] if a else '')")
+          if [ -n "$XC" ]; then echo "Using $XC"; sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: "10.0.x" }
+      - name: Install workloads
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.MacOS
+        env: { MSBuildEnableWorkloadResolver: "true" }
+        run: dotnet workload restore && dotnet restore -r osx-arm64
+      - name: Publish
+        working-directory: ./VoiceCraft.Client/VoiceCraft.Client.MacOS
+        env: { MSBuildEnableWorkloadResolver: "true" }
+        run: dotnet publish -c Release -r osx-arm64 --no-restore -p:ValidateXcodeVersion=false
+      - name: Make DMG
+        run: |
+          cd VoiceCraft.Client/VoiceCraft.Client.MacOS/bin/Release/net10.0-macos/osx-arm64
+          app=$(find . -maxdepth 1 -name "*.app" -print -quit)
+          mkdir -p dmg-root && cp -R "$app" dmg-root/ && ln -s /Applications dmg-root/Applications
+          hdiutil create -volname "DOGSKIN Voice" -srcfolder dmg-root -ov -format UDZO "$GITHUB_WORKSPACE/DOGSKIN-Voice-macOS.dmg"
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Voice-macOS", path: "DOGSKIN-Voice-macOS.dmg" }
+
+  # ------------------------------------------------------------------ Bedrock addon
+  addon:
+    name: Bedrock addon
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 dogskin/tools/package_addon.py DOGSKIN.Addon out
+      - uses: actions/upload-artifact@v6
+        with: { name: "DOGSKIN-Addon", path: "out/*" }
+
+  # ------------------------------------------------------------------ release
+  release:
+    name: Publish release
+    needs: [server, client-windows, client-linux, client-android, client-ios, client-macos, addon]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - run: ls -la dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG != '' && env.RELEASE_TAG || 'nightly' }}
+          name: ${{ env.RELEASE_TAG != '' && format('DOGSKIN Voice {0}', env.RELEASE_TAG) || 'DOGSKIN Voice (nightly test build)' }}
+          prerelease: ${{ env.RELEASE_TAG == '' }}
+          make_latest: ${{ env.RELEASE_TAG != '' }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*
+          body: |
+            ## ดาวน์โหลด DOGSKIN Voice
+            **ผู้เล่น** — โหลดแอปตามเครื่องที่ใช้
+            - Android: `DOGSKIN-Voice-Android.apk`
+            - Windows: `DOGSKIN-Voice-Windows-x64.zip`
+            - iOS: `DOGSKIN-Voice-iOS-unsigned.ipa` (ต้องติดตั้งผ่าน AltStore / Sideloadly)
+            - macOS: `DOGSKIN-Voice-macOS.dmg` · Linux: `DOGSKIN-Voice-Linux-x64.tar.gz`
+
+            **เจ้าของเซิร์ฟเวอร์**
+            - เซิร์ฟเวอร์เสียง: `DOGSKIN-Server-Linux-x64.zip` (VPS) หรือ `DOGSKIN-Server-Windows-x64.zip`
+            - แอดออน: `DOGSKIN-Voice-Server.mcaddon` (สำหรับ BDS/VPS) หรือ `DOGSKIN-Voice-World.mcaddon` (โลกเล่นคนเดียว)
+
+            DOGSKIN Voice is a fork of [VoiceCraft](https://github.com/AvionBlock/VoiceCraft) and is licensed under GPL-3.0. Source code: ${{ github.server_url }}/${{ github.repository }}
