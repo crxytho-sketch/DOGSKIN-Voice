@@ -7,6 +7,15 @@
     },
     "dogskin_mic_off": {
       "textures": "textures/items/dogskin_mic_off"
+    },
+    "dogskin_mic_group": {
+      "textures": "textures/items/dogskin_mic_group"
+    },
+    "dogskin_group_menu": {
+      "textures": "textures/items/dogskin_group_menu"
+    },
+    "dogskin_mic_group_off": {
+      "textures": "textures/items/dogskin_mic_group_off"
     }
   }
 }

@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.20",
+  "minecraft:item": {
+    "description": {
+      "identifier": "dogskin:mic_group_off",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "dogskin_mic_group_off",
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:allow_off_hand": true,
+      "minecraft:display_name": {
+        "value": "item.dogskin:mic_group_off.name"
+      }
+    }
+  }
+}

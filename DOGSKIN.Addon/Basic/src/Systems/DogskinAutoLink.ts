@@ -105,7 +105,6 @@ export class DogskinAutoLink {
                     return;
                 }
                 this._declined.set(entityId, Date.now());
-                player.sendMessage("§6[DOGSKIN] §eไม่ได้เชื่อมแอปเสียง ถ้าต้องการเชื่อมเองให้พิมพ์ /vcbind ตามรหัสในแอป");
             })
             .catch(() => this._asking.delete(player.id));
     }
@@ -114,6 +113,5 @@ export class DogskinAutoLink {
         if (!this._bs.BindPlayer(bindingKey, player)) return;
         const appId = this._appIds.get(entityId);
         if (appId !== undefined) world.setDynamicProperty(TRUST_PREFIX + appId, player.id);
-        player.sendMessage("§6[DOGSKIN] §aเชื่อมแอปเสียงกับตัวละครแล้ว คุยได้เลย!");
     }
 }

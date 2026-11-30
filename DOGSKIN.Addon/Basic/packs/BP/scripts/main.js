@@ -13,6 +13,7 @@ import { McApiSetEntityPropertyRequestPacket } from "./API/Network/McApiPackets/
 import { EventType, PropertyType } from "./API/Data/Enums";
 import { DogskinAutoLink } from "./Systems/DogskinAutoLink";
 import { DogskinMic } from "./Systems/DogskinMic";
+import { DogskinSetup } from "./Systems/DogskinSetup";
 const cv = [
     "minecraft:stone",
     "minecraft:diorite",
@@ -27,6 +28,7 @@ let connectionAttempted = false;
 new CommandManager(vc, bs, aes);
 new DogskinAutoLink(vc, bs);
 new DogskinMic(vc, bs);
+new DogskinSetup(vc);
 system.beforeEvents.startup.subscribe(() => {
     system.run(() => {
         system.sendScriptEvent(`${VoiceCraft.Namespace}:eventSubscribe`, EventType[EventType.OnEffectUpdated]);

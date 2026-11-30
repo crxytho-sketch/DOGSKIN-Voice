@@ -14,8 +14,7 @@
       "minecraft:allow_off_hand": true,
       "minecraft:display_name": {
         "value": "item.dogskin:mic_on.name"
-      },
-      "minecraft:glint": false
+      }
     }
   }
 }
