@@ -168,7 +168,7 @@ jobs:
   # ------------------------------------------------------------------ iOS app (unsigned, for sideloading)
   client-ios:
     name: App iOS (unsigned IPA)
-    runs-on: macos-26
+    runs-on: xcode-27
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
@@ -196,7 +196,7 @@ jobs:
   # ------------------------------------------------------------------ macOS app
   client-macos:
     name: App macOS (arm64)
-    runs-on: macos-26
+    runs-on: xcode-27
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
