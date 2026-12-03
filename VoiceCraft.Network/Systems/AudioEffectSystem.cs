@@ -176,7 +176,11 @@ public class AudioEffectSystem : IDisposable
         var read = from.Read(buffer);
         if (read <= 0) read = buffer.Length; //Do a full read.
         ProcessEntityEffects(from, to, buffer[..read]); //Process Effects
-        read = SampleVolume.Read(buffer[..read], from.Volume); //Adjust the volume of the entity.
+        var volume = from.Volume; //Adjust the volume of the entity.
+        // DOGSKIN: volume this listener picked for this speaker in game (0% - 200%).
+        if (to.TryGetProperty<float>($"DogskinVolume:{from.Id}", out var listenerVolume) && float.IsFinite(listenerVolume))
+            volume *= Math.Clamp(listenerVolume, 0f, 2f);
+        read = SampleVolume.Read(buffer[..read], volume);
         return read;
     }
 

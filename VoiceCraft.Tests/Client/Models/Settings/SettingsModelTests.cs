@@ -19,7 +19,7 @@ public class SettingsModelTests
         settings.MicrophoneSensitivity = 0.5f;
 
         Assert.Equal(2, updatedCount);
-        Assert.Throws<ArgumentException>(() => settings.InputVolume = 3f);
+        Assert.Throws<ArgumentException>(() => settings.InputVolume = 3.5f);
         Assert.Throws<ArgumentException>(() => settings.MicrophoneSensitivity = -0.1f);
     }
 

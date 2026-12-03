@@ -1,5 +1,6 @@
 using System;
 using VoiceCraft.Client.Services;
+using VoiceCraft.Core;
 
 namespace VoiceCraft.Client.Models.Settings;
 
@@ -20,7 +21,7 @@ public class InputSettings : Setting<InputSettings>
         get;
         set
         {
-            if (value is > 2 or < 0)
+            if (value is > 3 or < 0)
                 throw new ArgumentException("Settings.Input.Validation.InputVolume");
             field = value;
             OnUpdated?.Invoke(this);
@@ -47,7 +48,7 @@ public class InputSettings : Setting<InputSettings>
             field = value;
             OnUpdated?.Invoke(this);
         }
-    } = Guid.Empty;
+    } = Constants.SpeexDspPreprocessorGuid; // DOGSKIN: on by default
 
     public Guid Denoiser
     {
@@ -57,7 +58,7 @@ public class InputSettings : Setting<InputSettings>
             field = value;
             OnUpdated?.Invoke(this);
         }
-    } = Guid.Empty;
+    } = Constants.SpeexDspPreprocessorGuid; // DOGSKIN: on by default
 
     public Guid EchoCanceler
     {
@@ -67,7 +68,7 @@ public class InputSettings : Setting<InputSettings>
             field = value;
             OnUpdated?.Invoke(this);
         }
-    } = Guid.Empty;
+    } = Constants.SpeexDspPreprocessorGuid; // DOGSKIN: on by default (stops your friends' voices coming back through your mic)
 
     public bool HardwarePreprocessorsEnabled
     {

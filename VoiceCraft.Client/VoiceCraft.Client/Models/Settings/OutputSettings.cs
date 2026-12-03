@@ -21,7 +21,7 @@ public class OutputSettings : Setting<OutputSettings>
         get;
         set
         {
-            if (value is > 2 or < 0)
+            if (value is > 3 or < 0)
                 throw new ArgumentException("Settings.Input.Validation.OutputVolume");
             field = value;
             OnUpdated?.Invoke(this);

@@ -221,9 +221,10 @@ public class VoiceCraftClientService(
     private int Read(Span<float> buffer)
     {
         var read = client.Read(buffer);
+        // DOGSKIN: apply the (up to 300%) output volume first, then the soft clipper keeps it clean.
+        read = SampleVolume.Read(buffer[..read], client.OutputVolume);
         if (_audioClipper != null)
             read = _audioClipper.Read(buffer[..read]);
-        read = SampleVolume.Read(buffer[..read], client.OutputVolume);
         _audioPreprocessor?.ProcessPlayback(buffer[..read]);
         return read;
     }

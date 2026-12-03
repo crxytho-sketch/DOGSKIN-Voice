@@ -10,7 +10,7 @@ namespace VoiceCraft.Core.Audio
             if (Math.Abs(volume - 1.0f) < Constants.FloatingPointTolerance)
                 return data.Length; // Skip if volume is essentially 1.0
             
-            volume = Math.Clamp(volume, 0.0f, 2.0f); //Clamp the values.
+            volume = Math.Clamp(volume, 0.0f, 4.0f); //Clamp the values. (DOGSKIN: up to 400% for boosted volumes)
             
             //Usage of SIMD accelerated operation.
             var simdCount = 0;

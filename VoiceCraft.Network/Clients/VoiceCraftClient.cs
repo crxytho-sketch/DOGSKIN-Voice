@@ -36,13 +36,13 @@ public abstract class VoiceCraftClient : VoiceCraftEntity, IDisposable
     public float InputVolume
     {
         get;
-        set => field = ClampFinite(value, 0, 2);
+        set => field = ClampFinite(value, 0, 3);
     }
 
     public float OutputVolume
     {
         get;
-        set => field = ClampFinite(value, 0, 2);
+        set => field = ClampFinite(value, 0, 3);
     }
 
     public float MicrophoneSensitivity

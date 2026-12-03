@@ -24,6 +24,8 @@
                 </Grid>
                 <Slider Maximum="2.0"
                         Minimum="0.0"
+                        SmallChange="0.05"
+                        LargeChange="0.25"
                         Value="{Binding Entity.Volume, FallbackValue=0}" />
                 <ToggleButton HorizontalAlignment="Stretch"
                               IsChecked="{Binding Entity.UserMuted, FallbackValue=False}">

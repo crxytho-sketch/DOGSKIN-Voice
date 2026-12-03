@@ -52,8 +52,10 @@
                                        Text="{Binding InputSettingsData.InputVolume, StringFormat='{} {0:P0}'}" />
                         </Grid>
 
-                        <Slider Maximum="2.0"
+                        <Slider Maximum="3.0"
                                 Minimum="0.0"
+                                SmallChange="0.05"
+                                LargeChange="0.25"
                                 Value="{Binding InputSettingsData.InputVolume}" />
                     </StackPanel>
 

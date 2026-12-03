@@ -137,7 +137,8 @@ namespace VoiceCraft.Network.Audio.Effects
             if (range == 0) return; //Range is 0. Do not calculate division.
             
             var distance = Vector3.Distance(Entity.Position, to.Position) - minRange;
-            var factor = 1f - Math.Clamp(distance / range, 0f, 1f);
+            // DOGSKIN: fade like real life - loud up close, then quieter and quieter the further away you walk.
+            var factor = MathF.Pow(1f - Math.Clamp(distance / range, 0f, 1f), 1.6f);
             _lerpVolume.TargetVolume = factor;
 
             for (var i = 0; i < buffer.Length; i += Constants.PlaybackChannels)
