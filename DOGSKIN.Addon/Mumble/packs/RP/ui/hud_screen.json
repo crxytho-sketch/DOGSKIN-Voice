@@ -1,0 +1,93 @@
+{
+  // DOGSKIN Voice HUD.
+  // The behaviour pack sends titles that start with "dskn:".
+  //   title    = who is talking (shown top-left, one name per line)
+  //   subtitle = your own mic state, the name of a texture in textures/ui/dogskin/
+  // Titles with that prefix are hidden from the normal title area; all other titles work as usual.
+  "namespace": "hud",
+
+  "hud_title_text": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string", "binding_type": "global" },
+      {
+        "binding_type": "view",
+        "source_property_name": "((#hud_title_text_string - 'dskn:') = #hud_title_text_string)",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "dogskin_speakers": {
+    "type": "panel",
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "offset": [ 4, 4 ],
+    "size": [ "100%c", "100%c" ],
+    "layer": 20,
+    "bindings": [
+      { "binding_name": "#hud_title_text_string", "binding_type": "global" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#hud_title_text_string - 'dskn:') = #hud_title_text_string))",
+        "target_property_name": "#visible"
+      }
+    ],
+    "controls": [
+      {
+        "dogskin_speakers_label": {
+          "type": "label",
+          "text": "#text",
+          "color": [ 1, 1, 1 ],
+          "shadow": true,
+          "localize": false,
+          "font_scale_factor": 1.0,
+          "size": [ "default", "default" ],
+          "bindings": [
+            { "binding_name": "#hud_title_text_string", "binding_type": "global" },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_title_text_string - 'dskn:')",
+              "target_property_name": "#text"
+            }
+          ]
+        }
+      }
+    ]
+  },
+
+  "dogskin_mic_status": {
+    "type": "image",
+    "anchor_from": "bottom_middle",
+    "anchor_to": "bottom_middle",
+    "offset": [ 0, -58 ],
+    "size": [ 32, 16 ],
+    "layer": 20,
+    "texture": "textures/ui/dogskin/offline",
+    "bindings": [
+      { "binding_name": "#hud_subtitle_text_string", "binding_type": "global" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not ((#hud_subtitle_text_string - 'dskn:') = #hud_subtitle_text_string))",
+        "target_property_name": "#visible"
+      },
+      {
+        "binding_type": "view",
+        "source_property_name": "('textures/ui/dogskin/' + (#hud_subtitle_text_string - 'dskn:'))",
+        "target_property_name": "#texture"
+      }
+    ]
+  },
+
+  "root_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          { "dogskin_speakers@hud.dogskin_speakers": {} },
+          { "dogskin_mic_status@hud.dogskin_mic_status": {} }
+        ]
+      }
+    ]
+  }
+}

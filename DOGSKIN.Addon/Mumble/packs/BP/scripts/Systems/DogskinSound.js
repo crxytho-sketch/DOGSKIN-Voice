@@ -1,0 +1,117 @@
+// DOGSKIN Sound: makes voices sound like they are really in the world.
+//   3D       - voices come from the left / right depending on where the speaker stands (done by the voice apps).
+//   Rooms    - a small room gives a short slap-back, a big hall or cave a longer echo, outdoors none.
+//   Water    - head under water = muffled voice.
+// Measures every player's surroundings every 10 game ticks; the result goes to the bridge with the position.
+import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, system, world } from "@minecraft/server";
+const FX_KEY = "dogskin:fx"; // world: false = 3D voices and room sound switched off (/dogskin:fx off)
+/** 3D voices + room sound on? (on unless an operator ran /dogskin:fx off) */
+export function FxEnabled() {
+    return world.getDynamicProperty(FX_KEY) !== false;
+}
+const RAY_DISTANCE = 32;
+const S = Math.SQRT1_2;
+const HORIZONTAL = [
+    { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 },
+    { x: S, y: 0, z: S }, { x: -S, y: 0, z: S }, { x: S, y: 0, z: -S }, { x: -S, y: 0, z: -S },
+];
+const UP = { x: 0, y: 1, z: 0 };
+const STONE = /stone|deepslate|tuff|granite|diorite|andesite|basalt|netherrack|calcite|dripstone|ore|bedrock|obsidian|end_stone/;
+/** What a room sounds like, from the distances (blocks) the rays travelled before hitting a wall. */
+export function Classify(roof, horizontal, stoneRatio, underwater) {
+    const muffle = underwater ? 1 : 0;
+    const hits = horizontal.filter(d => d !== undefined);
+    const enclosed = roof && hits.length >= 5;
+    if (!enclosed)
+        return { factor: 0, delay: 0.05, range: 16, muffle };
+    const size = horizontal.reduce((sum, d) => sum + (d ?? RAY_DISTANCE), 0) / horizontal.length;
+    let room;
+    if (size < 4)
+        room = { factor: 0.22, delay: 0.035, range: 10, muffle }; // small room
+    else if (size < 10)
+        room = { factor: 0.32, delay: 0.07, range: 14, muffle }; // house / classroom
+    else if (size < 20)
+        room = { factor: 0.42, delay: 0.13, range: 18, muffle }; // hall
+    else
+        room = { factor: 0.5, delay: 0.22, range: 24, muffle }; // huge hall / big cave
+    if (stoneRatio > 0.5)
+        room.factor = Math.min(0.6, room.factor + 0.1); // bare stone = caves ring more
+    return room;
+}
+export class DogskinSound {
+    _rooms = new Map();
+    constructor() {
+        world.afterEvents.playerLeave.subscribe(ev => this._rooms.delete(ev.playerId));
+        system.runInterval(() => this.Update(), 10);
+        system.beforeEvents.startup.subscribe(ev => {
+            ev.customCommandRegistry.registerCommand({
+                name: "dogskin:fx",
+                description: "DOGSKIN: 3D voices + room sound on/off / เปิดปิดเสียง 3D และเสียงก้อง",
+                permissionLevel: CommandPermissionLevel.GameDirectors,
+                optionalParameters: [{ name: "on_or_off", type: CustomCommandParamType.String }],
+            }, (_origin, value) => {
+                const v = (value ?? "").toLowerCase();
+                if (v !== "on" && v !== "off")
+                    return { status: CustomCommandStatus.Success, message: `DOGSKIN fx: ${FxEnabled() ? "on" : "off"} (/dogskin:fx on | off)` };
+                system.run(() => world.setDynamicProperty(FX_KEY, v === "on"));
+                return { status: CustomCommandStatus.Success, message: `DOGSKIN fx: ${v}` };
+            });
+        });
+    }
+    /** Echo factor, echo delay (seconds), muffle (0..1) around this player's head. */
+    Report(player) {
+        const room = this._rooms.get(player.id);
+        if (!room || !FxEnabled())
+            return [0, 0.05, 0];
+        const echoOn = world.getDynamicProperty("general:enableCaveEcho") !== false;
+        const muffleOn = world.getDynamicProperty("general:enableUnderwaterMuffle") !== false;
+        return [echoOn ? room.factor : 0, room.delay, muffleOn ? room.muffle : 0];
+    }
+    Update() {
+        if (!FxEnabled())
+            return;
+        for (const player of world.getAllPlayers()) {
+            try {
+                this._rooms.set(player.id, DogskinSound.Measure(player));
+            }
+            catch {
+                //Do Nothing
+            }
+        }
+    }
+    static Measure(player) {
+        const dim = player.dimension;
+        const head = player.getHeadLocation();
+        const cast = (dir) => {
+            try {
+                const hit = dim.getBlockFromRay(head, dir, {
+                    maxDistance: RAY_DISTANCE,
+                    includeLiquidBlocks: false,
+                    includePassableBlocks: false
+                });
+                if (!hit)
+                    return undefined;
+                const b = hit.block.location;
+                return {
+                    distance: Math.hypot(b.x + 0.5 - head.x, b.y + 0.5 - head.y, b.z + 0.5 - head.z),
+                    stone: STONE.test(hit.block.typeId)
+                };
+            }
+            catch {
+                return undefined;
+            }
+        };
+        const up = cast(UP);
+        const sides = HORIZONTAL.map(cast);
+        const all = [up, ...sides].filter(x => x !== undefined);
+        const stoneRatio = all.length ? all.filter(x => x.stone).length / all.length : 0;
+        let underwater = false;
+        try {
+            underwater = dim.getBlock(head)?.isLiquid ?? false;
+        }
+        catch {
+            //Do Nothing
+        }
+        return Classify(up !== undefined, sides.map(x => x?.distance), stoneRatio, underwater);
+    }
+}

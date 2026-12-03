@@ -1,0 +1,334 @@
+/*
+ * Copyright (C) 2014 Andrew Comminos
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package se.lublin.humla.audio;
+
+import android.content.Context;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.util.Log;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+
+import se.lublin.humla.dogskin.DogskinConfig;
+import se.lublin.humla.exception.AudioInitializationException;
+import se.lublin.humla.exception.NativeAudioException;
+import se.lublin.humla.model.TalkState;
+import se.lublin.humla.model.User;
+import se.lublin.humla.net.HumlaUDPMessageType;
+import se.lublin.humla.net.PacketBuffer;
+import se.lublin.humla.protocol.AudioHandler;
+
+/**
+ * Created by andrew on 16/07/13.
+ */
+public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListener {
+    private static final String TAG = AudioOutput.class.getName();
+
+    private Map<Integer, AudioOutputSpeech> mAudioOutputs = new HashMap<>();
+    private AudioTrack mAudioTrack;
+    private int mBufferSize;
+    private Thread mThread;
+    private final Object mInactiveLock = new Object(); // Lock that the audio thread waits on when there's no audio to play. Wake when we get a frame.
+    private final Lock mPacketLock;
+    private boolean mRunning = false;
+    private Handler mMainHandler;
+    private AudioOutputListener mListener;
+    private final SpatialMixer mMixer; // DOGSKIN: stereo 3D mixer
+    private int mAudioStream;
+    private AudioManager mAudioManager;
+    private boolean mDucking;
+    private long mLastAudioAt;
+    private final AudioManager.OnAudioFocusChangeListener mFocusListener = new AudioManager.OnAudioFocusChangeListener() {
+        @Override
+        public void onAudioFocusChange(int focusChange) {
+        }
+    };
+    private ExecutorService mDecodeExecutorService;
+
+    public AudioOutput(AudioOutputListener listener) {
+        mListener = listener;
+        mMainHandler = new Handler(Looper.getMainLooper());
+        mDecodeExecutorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        mPacketLock = new ReentrantLock();
+        mMixer = new SpatialMixer();
+    }
+
+    public Thread startPlaying(int audioStream) throws AudioInitializationException {
+        if (mThread != null || mRunning)
+            return null;
+
+        int minBufferSize = AudioTrack.getMinBufferSize(AudioHandler.SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        // mBufferSize = samples per channel mixed at a time (as in mono Humla)
+        mBufferSize = Math.min(minBufferSize, AudioHandler.FRAME_SIZE * 12);
+        int stereoBytes = Math.max(AudioTrack.getMinBufferSize(AudioHandler.SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), mBufferSize * 4);
+        Log.v(TAG, "Using buffer size " + mBufferSize + " (stereo " + stereoBytes + " bytes), system's min buffer size: " + minBufferSize);
+        mAudioStream = audioStream;
+        Context ctx = DogskinConfig.appContext;
+        mAudioManager = ctx == null ? null : (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+
+        try {
+            mAudioTrack = new AudioTrack(audioStream,
+                    AudioHandler.SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_STEREO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    stereoBytes,
+                    AudioTrack.MODE_STREAM);
+        } catch (IllegalArgumentException e) {
+            throw new AudioInitializationException(e);
+        }
+
+        mThread = new Thread(this);
+        mThread.start();
+        return mThread;
+    }
+
+    public void stopPlaying() {
+        if(!mRunning)
+            return;
+
+        mRunning = false;
+        synchronized (mInactiveLock) {
+            mInactiveLock.notify(); // Wake inactive lock if active
+        }
+        try {
+            mThread.join();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+        mThread = null;
+
+        mPacketLock.lock();
+        for(AudioOutputSpeech speech : mAudioOutputs.values()) {
+            speech.destroy();
+        }
+        mPacketLock.unlock();
+
+        mAudioOutputs.clear();
+        releaseDuck();
+        mAudioTrack.release();
+        mAudioTrack = null;
+    }
+
+    public boolean isPlaying() {
+        return mRunning;
+    }
+
+    @Override
+    public void run() {
+        Log.v(TAG, "Started thread.");
+        android.os.Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
+        mRunning = true;
+        mAudioTrack.play();
+
+        final short[] mix = new short[mBufferSize * 2]; // interleaved stereo
+
+        while(mRunning) {
+            if(fetchAudio(mix, 0, mBufferSize)) {
+                mLastAudioAt = System.currentTimeMillis();
+                if (DogskinConfig.duck) requestDuck();
+                mAudioTrack.write(mix, 0, mBufferSize * 2);
+            } else if (mDucking) {
+                // Keep the game turned down through short pauses between words.
+                if (System.currentTimeMillis() - mLastAudioAt > 900 || !DogskinConfig.duck) {
+                    releaseDuck();
+                } else {
+                    synchronized (mInactiveLock) {
+                        try {
+                            mInactiveLock.wait(150);
+                        } catch (InterruptedException e) {
+                            e.printStackTrace();
+                        }
+                    }
+                }
+            } else {
+                Log.v(TAG, "Pausing thread.");
+                synchronized (mInactiveLock) {
+                    mAudioTrack.flush();
+                    mAudioTrack.pause();
+
+                    try {
+                        mInactiveLock.wait();
+                    } catch (InterruptedException e) {
+                        e.printStackTrace();
+                    }
+
+                    mAudioTrack.play();
+                }
+                Log.v(TAG, "Resuming thread.");
+            }
+        }
+
+        mAudioTrack.flush();
+        mAudioTrack.stop();
+    }
+
+    /**
+     * Fetches audio data from registered audio output users and mixes them into the given buffer.
+     * TODO: add priority speaker support.
+     * @param buffer The buffer to mix output data into.
+     * @param bufferOffset The offset of the
+     * @param bufferSize The size of the buffer.
+     * @return true if the buffer contains audio data.
+     */
+    private boolean fetchAudio(short[] buffer, int bufferOffset, int bufferSize) {
+        Arrays.fill(buffer, bufferOffset, bufferOffset + bufferSize * 2, (short) 0);
+        final List<AudioOutputSpeech.Result> sources = new ArrayList<>();
+        try {
+            mPacketLock.lock();
+            // Parallelize decoding using a fixed thread pool equal to the number of cores
+            List<Future<AudioOutputSpeech.Result>> futureResults =
+                    mDecodeExecutorService.invokeAll(mAudioOutputs.values());
+            for(Future<AudioOutputSpeech.Result> future : futureResults) {
+                AudioOutputSpeech.Result result = future.get();
+                if (result.isAlive()) {
+                    sources.add(result);
+                } else {
+                    AudioOutputSpeech speech = result.getSpeechOutput();
+                    Log.v(TAG, "Deleted audio user " + speech.getUser().getName());
+                    mAudioOutputs.remove(speech.getSession());
+                    speech.destroy();
+                }
+            }
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+            return false;
+        } catch (ExecutionException e) {
+            e.printStackTrace();
+            return false;
+        } finally {
+            mPacketLock.unlock();
+        }
+
+        if (sources.size() == 0)
+            return false;
+
+        mMixer.mix(sources, buffer, bufferSize);
+        return true;
+    }
+
+    /** DOGSKIN: ask Android to turn other apps (the game) down while voices play. */
+    @SuppressWarnings("deprecation")
+    private void requestDuck() {
+        if (mDucking || mAudioManager == null) return;
+        try {
+            mAudioManager.requestAudioFocus(mFocusListener, mAudioStream,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            mDucking = true;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "audio focus: " + e);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void releaseDuck() {
+        if (!mDucking || mAudioManager == null) return;
+        mDucking = false;
+        try {
+            mAudioManager.abandonAudioFocus(mFocusListener);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "audio focus: " + e);
+        }
+    }
+
+    public void queueVoiceData(byte[] data, HumlaUDPMessageType messageType) {
+        if(!mRunning)
+            return;
+
+        byte msgFlags = (byte) (data[0] & 0x1f);
+        PacketBuffer pds = new PacketBuffer(data, data.length);
+        pds.skip(1);
+        int session = (int) pds.readLong();
+        User user = mListener.getUser(session);
+        if(user != null && !user.isLocalMuted()) {
+            // TODO check for whispers here
+            int seq = (int) pds.readLong();
+
+            // Synchronize so we don't destroy an output while we add a buffer to it.
+            mPacketLock.lock();
+            AudioOutputSpeech aop = mAudioOutputs.get(session);
+            if(aop != null && aop.getCodec() != messageType) {
+                aop.destroy();
+                aop = null;
+            }
+            if(aop == null) {
+                try {
+                    aop = new AudioOutputSpeech(user, messageType, mBufferSize, this);
+                } catch (NativeAudioException e) {
+                    Log.v(TAG, "Failed to create audio user " + user.getName());
+                    e.printStackTrace();
+                    return;
+                }
+                Log.v(TAG, "Created audio user " + user.getName());
+                mAudioOutputs.put(session, aop);
+            }
+            mPacketLock.unlock();
+
+            PacketBuffer dataBuffer = new PacketBuffer(pds.bufferBlock(pds.left()));
+            aop.addFrameToBuffer(dataBuffer, msgFlags, seq);
+
+            synchronized (mInactiveLock) {
+                mInactiveLock.notify();
+            }
+        }
+
+    }
+
+    @Override
+    public void onTalkStateUpdated(final int session, final TalkState state) {
+        mMainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                final User user = mListener.getUser(session);
+                if(user != null && user.getTalkState() != state) {
+                    user.setTalkState(state);
+                    mListener.onUserTalkStateUpdated(user);
+                }
+            }
+        });
+    }
+
+    public static interface AudioOutputListener {
+        /**
+         * Called when a user's talking state is changed.
+         * @param user The user whose talking state has been modified.
+         */
+        public void onUserTalkStateUpdated(User user);
+
+        /**
+         * Used to set audio-related user data.
+         * @return The user for the associated session.
+         */
+        public User getUser(int session);
+    }
+}

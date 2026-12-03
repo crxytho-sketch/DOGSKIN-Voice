@@ -1,0 +1,8 @@
+pack.name=§l§cDOG§eSKIN§r Voice - Mumble (RP)
+pack.description=DOGSKIN Voice icons, HUD and mic items. GPL-3.0
+
+item.dogskin:mic_on.name=
+item.dogskin:mic_off.name=
+item.dogskin:mic_group.name=
+item.dogskin:mic_group_off.name=
+item.dogskin:group_menu.name=

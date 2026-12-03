@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DOGSKIN Voice settings (GPL-3.0). -->
+<resources>
+    <string name="ds_category">DOGSKIN – เสียงในเกม</string>
+    <string name="ds_spatial">เสียง 3D</string>
+    <string name="ds_spatial_sum">ได้ยินเสียงจากทิศที่เพื่อนยืนอยู่ (ซ้าย/ขวา/ข้างหลัง) ใส่หูฟังจะชัดสุด</string>
+    <string name="ds_duck">ลดเสียงเกมตอนมีคนพูด</string>
+    <string name="ds_duck_sum">ให้เสียงเพื่อนไม่จมเสียงเกม (เหมือน Discord)</string>
+    <string name="ds_output">ความดังเสียงเพื่อน</string>
+    <string name="ds_output_sum">100% = ปกติ ปรับได้ถึง 300%</string>
+    <string name="ds_mic_category">DOGSKIN – ไมค์</string>
+    <string name="ds_noise">ตัดเสียงรบกวน</string>
+    <string name="ds_noise_sum">ระดับตัดเสียงพัดลม/แอร์/เสียงรอบตัว: %s (มีผลตอนเชื่อมต่อใหม่)</string>
+    <string name="ds_agc">ปรับเสียงไมค์อัตโนมัติ</string>
+    <string name="ds_agc_sum">พูดเบาก็ดังขึ้น พูดดังก็ไม่แตก (มีผลตอนเชื่อมต่อใหม่)</string>
+    <string name="ds_highpass">ตัดเสียงทุ้มกวนใจ</string>
+    <string name="ds_highpass_sum">ตัดเสียงลม เสียงกระแทกโต๊ะ เสียงหึ่ง</string>
+    <string name="ds_gate">ประตูเสียง (Noise gate)</string>
+    <string name="ds_gate_sum">เสียงที่เบากว่าระดับนี้จะไม่ถูกส่งออกไป 0 = ปิด</string>
+    <string name="ds_other_category">DOGSKIN – อื่นๆ</string>
+    <string name="ds_reset">รีเซ็ตแอปทั้งหมด</string>
+    <string name="ds_reset_sum">ลบการตั้งค่า เซิร์ฟเวอร์ และใบรับรองทั้งหมด เหมือนลงแอปใหม่</string>
+    <string name="ds_reset_confirm">ลบทุกอย่างในแอปแล้วปิดแอปเลยไหม? เปิดแอปใหม่จะเหมือนเพิ่งลง</string>
+    <string name="ds_reset_yes">ลบทั้งหมด</string>
+    <string name="ds_cancel">ยกเลิก</string>
+    <string-array name="ds_noise_names">
+        <item>ปิด</item>
+        <item>เบา</item>
+        <item>กลาง (แนะนำ)</item>
+        <item>แรง</item>
+        <item>แรงมาก</item>
+    </string-array>
+    <string-array name="ds_noise_values" translatable="false">
+        <item>0</item>
+        <item>-15</item>
+        <item>-25</item>
+        <item>-35</item>
+        <item>-45</item>
+    </string-array>
+</resources>

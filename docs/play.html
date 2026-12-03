@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เข้าเล่น · DOGSKIN</title>
+<meta name="description" content="เพิ่มเซิร์ฟเข้ามายคราฟ แล้วเข้าห้องเสียง DOGSKIN ในไม่กี่กด">
+<meta name="theme-color" content="#0b0505">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/favicon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,600;1,800;1,900&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#0b0505;--ink2:#160909;--ink3:#221010;--line:#3d1a1a;--red:#e3141b;--gold:#ffd21f;--gold2:#fff1a6;--bone:#f6efe6;--mute:#bfaea6;--green:#43d65a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--bone);font:16px/1.6 Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px;
+  background:linear-gradient(rgba(11,5,5,.82),rgba(11,5,5,.94)),url(img/cover.jpg) center/cover fixed,var(--ink)}
+a{color:var(--gold)}
+h1,h2{font-family:Kanit,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font:italic 900 clamp(28px,7vw,42px)/1 Kanit,sans-serif;text-transform:uppercase;color:var(--gold);text-shadow:3px 3px 0 #000}
+h2{font:italic 800 21px Kanit,sans-serif}
+.top{display:flex;align-items:center;gap:10px;font:italic 900 24px Kanit,sans-serif;color:var(--bone);text-decoration:none;margin-bottom:22px}
+.top img{width:40px;height:40px;border-radius:9px;border:2px solid var(--gold)}
+.top b{color:var(--gold)}
+.card{width:100%;max-width:540px;background:var(--ink2);border:3px solid #000;box-shadow:10px 10px 0 var(--red)}
+.card[hidden]{display:none}
+.head{padding:22px 22px 20px;display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;align-items:center;border-bottom:3px dashed var(--line);background:linear-gradient(120deg,rgba(227,20,27,.22),transparent 60%)}
+.head img{width:80px;height:80px;object-fit:cover;border:3px solid var(--bone);transform:rotate(-4deg);box-shadow:4px 4px 0 #000}
+.label{color:var(--mute);font:600 14px Kanit,sans-serif;letter-spacing:.06em}
+.addr{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--gold2);overflow-wrap:anywhere;margin-top:6px}
+.body{padding:22px;display:grid;gap:18px}
+.step{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
+.num{width:40px;height:40px;display:grid;place-items:center;background:var(--gold);color:var(--ink);font:italic 900 22px Kanit,sans-serif;border:3px solid #000;box-shadow:3px 3px 0 var(--red)}
+.step.done .num{background:var(--green)}
+label{font:600 16px Kanit,sans-serif}
+input{width:100%;min-height:50px;margin-top:6px;padding:12px 14px;border:2px solid var(--line);background:#000;color:var(--bone);font:17px Sarabun,sans-serif}
+input:focus{outline:none;border-color:var(--gold)}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 18px;font:italic 900 20px Kanit,sans-serif;text-transform:uppercase;text-decoration:none;border:3px solid #000;cursor:pointer;color:var(--ink);background:var(--gold);box-shadow:6px 6px 0 var(--red);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--red)}
+.btn:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--red)}
+.btn.green{background:var(--green)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs button{min-height:44px;background:#000;color:var(--mute);border:2px solid var(--line);font:700 15px Kanit,sans-serif;cursor:pointer}
+.tabs button[aria-selected="true"]{border-color:var(--gold);color:var(--gold)}
+.howto{background:var(--ink3);border-left:5px solid var(--red);padding:14px 16px;font-size:15px}
+.howto[hidden]{display:none}
+.howto ol{margin:6px 0 0;padding-left:20px}
+.howto li{margin:6px 0}
+.howto a.dl{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;margin:4px 0;background:#000;border:2px solid var(--gold);color:var(--gold);text-decoration:none;font:700 15px Kanit,sans-serif}
+.howto b{color:var(--gold2)}
+.warn{color:var(--mute);font-size:14px;border-top:2px dashed var(--line);padding-top:10px;margin-top:10px}
+.err{max-width:540px;width:100%}
+.foot{margin-top:28px;color:var(--mute);font-size:13px;text-align:center;max-width:540px}
+</style>
+</head>
+<body>
+<a class="top" href="./"><img src="img/favicon-192.png" alt="">DOG<b>SKIN</b></a>
+
+<main class="card" id="card" hidden>
+  <div class="head">
+    <img src="img/face-512.jpg" alt="">
+    <div><div class="label">เซิร์ฟเวอร์</div><h1 id="srvName">DOGSKIN</h1><div class="addr" id="srvAddr"></div></div>
+  </div>
+  <div class="body">
+    <div class="step" id="s1">
+      <div class="num">1</div>
+      <div>
+        <label for="gt">ชื่อ Xbox (Gamertag)</label>
+        <input id="gt" autocomplete="nickname" placeholder="เช่น Steve Gamer" maxlength="32">
+        <p class="hint">ต้องตรงกับชื่อบนหัวตัวละครในเกม ตัวใหญ่ตัวเล็กไม่เป็นไร</p>
+      </div>
+    </div>
+    <div class="step" id="s2">
+      <div class="num">2</div>
+      <div>
+        <a class="btn" id="mcBtn" href="#">เพิ่มเซิร์ฟเข้ามายคราฟ</a>
+        <p class="hint">มายคราฟจะเปิดหน้าเพิ่มเซิร์ฟให้ กดบันทึกแล้วเข้าเล่นได้เลย (ทำครั้งเดียว)</p>
+      </div>
+    </div>
+    <div class="step" id="s3">
+      <div class="num">3</div>
+      <div>
+        <a class="btn green" id="voiceBtn" href="#">เข้าห้องเสียง</a>
+        <p class="hint" id="voiceHint">ต้องลงแอปก่อน ดูวิธีด้านล่างตามเครื่องที่ใช้</p>
+      </div>
+    </div>
+
+    <div>
+      <h2 style="margin-bottom:10px">ลงแอปเสียง</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="android">Android</button>
+        <button type="button" role="tab" data-tab="pc">PC / Mac</button>
+        <button type="button" role="tab" data-tab="ios">iPhone</button>
+      </div>
+    </div>
+
+    <div class="howto" id="tab-android" role="tabpanel">
+      <ol>
+        <li>โหลดแอป <a class="dl" data-asset="DOGSKIN-Voice-Mumble-Android.apk" href="#">DOGSKIN Voice (Android)</a><br>
+          ถ้าเครื่องเตือน ให้กด "อนุญาตจากแหล่งนี้" แล้วติดตั้ง</li>
+        <li>กลับมาหน้านี้ กด <b>เข้าห้องเสียง</b> → เลือกเปิดด้วย DOGSKIN Voice</li>
+        <li>ครั้งแรกแอปจะถามสร้างใบรับรอง กด <b>ตกลง</b> และ<b>อนุญาตไมค์</b></li>
+        <li>เข้าเกม ถือไมค์ DOGSKIN เพื่อเปิด/ปิดไมค์</li>
+      </ol>
+      <p class="warn">ตั้งค่าเสียง 3D, ตัดเสียงรบกวน, ลดเสียงเกม และรีเซ็ตแอป อยู่ในแอป: เมนู → ตั้งค่า → เสียง</p>
+    </div>
+
+    <div class="howto" id="tab-pc" role="tabpanel" hidden>
+      <ol>
+        <li>ลง Mumble ตัวจริง: <a class="dl" href="https://www.mumble.info/downloads/" rel="noopener">mumble.info/downloads</a></li>
+        <li>โหลดปลั๊กอิน <a class="dl" data-asset="DOGSKIN-Voice.mumble_plugin" href="#">DOGSKIN-Voice.mumble_plugin</a><br>
+          ดับเบิลคลิกไฟล์ → Mumble ถามติดตั้ง กด <b>Yes</b><br>
+          (หรือใน Mumble: Configure → Settings → Plugins → Install plugin…)</li>
+        <li>ใน Mumble: Configure → Settings
+          <br>• <b>Plugins</b>: ติ๊ก <b>Link to Game and Transmit Position</b> และติ๊กช่อง Enable + PA ของ DOGSKIN Voice
+          <br>• <b>Audio Output</b>: เปิด <b>Positional Audio</b> (ใส่หูฟังติ๊ก Headphones ด้วย) แล้วกด OK</li>
+        <li>กด <b>เข้าห้องเสียง</b> ด้านบน → Mumble จะเชื่อมให้เองในชื่อ Xbox ของคุณ</li>
+      </ol>
+      <p class="warn">ปลั๊กอินจะปิดไมค์ Mumble เองตอนไมค์ในเกมปิด และทำเสียง 3D, ระยะเสียง, ไมค์โลก/กลุ่ม, เสียงก้อง ให้อัตโนมัติ</p>
+    </div>
+
+    <div class="howto" id="tab-ios" role="tabpanel" hidden>
+      <ol>
+        <li>ลงแอป <a class="dl" href="https://apps.apple.com/app/mumble/id443472808" rel="noopener">Mumble (App Store)</a></li>
+        <li>กลับมาหน้านี้ กด <b>เข้าห้องเสียง</b> → เปิดด้วย Mumble</li>
+        <li>อนุญาตไมค์ แล้วเข้าเกม</li>
+      </ol>
+      <p class="warn">บน iPhone จะได้ยินทุกคนในห้องเสียงแบบปกติ <b>ไม่มีเสียง 3D / ระยะเสียง / ไมค์โลก</b> แต่เพื่อนที่ใช้ PC หรือ Android จะได้ยินคุณตามระยะในเกมเหมือนเดิม</p>
+    </div>
+  </div>
+</main>
+
+<main class="card err" id="nolink" hidden>
+  <div class="body">
+    <h2>ลิงก์นี้ไม่ครบ</h2>
+    <p class="hint">ขอลิงก์เข้าเล่นจากแอดมินเซิร์ฟอีกครั้ง (แอดมินสร้างได้ที่ <a href="admin.html">หน้าแอดมิน</a>)</p>
+  </div>
+</main>
+
+<p class="foot">ทำเองโดยแก๊ง DOGSKIN · เสียงผ่าน Mumble (BSD) · แอป Android จาก Mumla (GPL-3.0)</p>
+
+<script>
+{
+// Set this if the site is not hosted on GitHub Pages, e.g. "yourname/DOGSKIN-Voice"
+const REPO = "";
+
+const $ = id => document.getElementById(id);
+const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const hostPort = (v, def) => {
+  const m = (v || "").match(/^([A-Za-z0-9.\-]{1,253})(?::(\d{1,5}))?$/);
+  if (!m) return null;
+  const port = Math.min(65535, Math.max(1, parseInt(m[2] || def, 10)));
+  return {host: m[1], port};
+};
+
+const q = new URLSearchParams(location.hash.slice(1));
+const name = (q.get("n") || "DOGSKIN").slice(0, 32);
+const game = hostPort(q.get("g"), "19132");
+const voice = hostPort(q.get("v"), "64738");
+const pw = q.get("pw") || "";
+
+let repo = REPO;
+if (!repo && location.hostname.endsWith(".github.io")) {
+  const owner = location.hostname.split(".")[0], first = location.pathname.split("/").filter(Boolean)[0];
+  repo = first && !first.endsWith(".html") ? `${owner}/${first}` : `${owner}/${owner}.github.io`;
+}
+document.querySelectorAll("a[data-asset]").forEach(a => {
+  a.href = repo ? `https://github.com/${repo}/releases/latest/download/${a.dataset.asset}` : "./#download";
+});
+
+if (!game || !voice) {
+  $("nolink").hidden = false;
+} else {
+  $("card").hidden = false;
+  $("srvName").textContent = name;
+  document.title = `${name} · เข้าเล่น DOGSKIN`;
+  $("srvAddr").textContent = `เกม ${game.host}:${game.port} · เสียง ${voice.host}:${voice.port}`;
+  $("gt").value = store.get("dogskin.gamertag") || "";
+
+  // Minecraft: opens "Add server" with everything filled in
+  $("mcBtn").href = `minecraft://?addExternalServer=${encodeURIComponent(name)}|${game.host}:${game.port}`;
+  $("mcBtn").addEventListener("click", () => $("s2").classList.add("done"));
+
+  const voiceLink = gt => {
+    const user = encodeURIComponent(gt) + (pw ? ":" + encodeURIComponent(pw) : "");
+    return `mumble://${user}@${voice.host}:${voice.port}/?version=1.2.0&title=${encodeURIComponent(name)}`;
+  };
+  const refresh = () => {
+    const gt = $("gt").value.trim();
+    $("s1").classList.toggle("done", gt.length >= 2);
+    $("voiceBtn").href = gt ? voiceLink(gt) : "#";
+  };
+  $("gt").addEventListener("input", () => { store.set("dogskin.gamertag", $("gt").value.trim()); refresh(); });
+  refresh();
+  $("voiceBtn").addEventListener("click", e => {
+    if (!$("gt").value.trim()) {
+      e.preventDefault();
+      $("gt").focus();
+      $("gt").placeholder = "ใส่ชื่อ Xbox ก่อนนะ";
+      return;
+    }
+    $("s3").classList.add("done");
+    $("voiceHint").textContent = "ถ้าไม่มีอะไรเด้งขึ้นมา แปลว่ายังไม่ได้ลงแอป ลงตามวิธีด้านล่างแล้วกดอีกครั้ง";
+  });
+
+  // platform tabs, the visitor's own platform first
+  const ua = navigator.userAgent;
+  const mine = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "pc";
+  const show = t => {
+    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    for (const id of ["android", "pc", "ios"]) $("tab-" + id).hidden = id !== t;
+  };
+  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+  show(mine);
+}
+window.addEventListener("hashchange", () => location.reload());
+}
+</script>
+<script>
+// No "Latest" release yet (only a test build)? Point downloads at the newest release that has each file.
+(async () => {
+  const links = [...document.querySelectorAll('a[href*="/releases/latest/download/"]')];
+  if (!links.length) return;
+  const m = links[0].href.match(/github\.com\/([^/]+\/[^/]+)\/releases/);
+  if (!m) return;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${m[1]}/releases?per_page=30`, {headers: {Accept: "application/vnd.github+json"}});
+    if (!r.ok) return;
+    const found = {};
+    for (const rel of await r.json()) {
+      if (rel.draft) continue;
+      for (const a of rel.assets || []) if (!found[a.name]) found[a.name] = a.browser_download_url;
+    }
+    for (const a of links) {
+      const n = decodeURIComponent(a.href.split("/").pop());
+      if (found[n]) a.href = found[n];
+    }
+  } catch (e) { /* keep the /latest links */ }
+})();
+</script>
+</body>
+</html>

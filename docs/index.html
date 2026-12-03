@@ -152,7 +152,7 @@ footer .sig b{color:var(--gold)}
     <a href="#how">วิธีเข้า</a>
     <a href="#game">ในเกม</a>
     <a href="#owners">เจ้าของเซิร์ฟ</a>
-    <a class="hot" href="join.html">เข้าห้องเสียง</a>
+    <a class="hot" href="#how">เข้าห้องเสียง</a>
   </div>
 </div></nav>
 
@@ -163,7 +163,7 @@ footer .sig b{color:var(--gold)}
     <p class="lead">ไมค์ในเกมของแก๊ง <b>DOGSKIN</b> คุยกับคนที่ยืนข้างๆ เหมือนอยู่ในโลกมายคราฟจริง ไม่ต้องเปิด Discord ไม่ต้องพิมพ์คำสั่ง โหลดแอป กดลิงก์ จบ</p>
     <div class="cta">
       <a class="btn" href="#download">โหลดแอป</a>
-      <a class="btn dark" href="join.html">มีลิงก์เข้าห้องแล้ว</a>
+      <a class="btn dark" href="#how">มีลิงก์เข้าห้องแล้ว</a>
     </div>
   </div>
   <figure class="poster" style="margin:0">
@@ -188,9 +188,9 @@ footer .sig b{color:var(--gold)}
 <section class="band-red" id="how"><div class="wrap">
   <div class="sec-title"><h2>เข้าห้อง <em>3 ขั้น</em></h2><p style="color:#f3c9c4">ทำครั้งแรกครั้งเดียว รอบต่อไปเปิดแอปแล้วต่อเองเลย</p></div>
   <ol class="steps">
-    <li><h3>ลงแอป</h3><p>โหลดด้านบน เปิดแอปแล้วกดอนุญาตให้ใช้ไมค์ (Windows เปิดแอปให้ได้ 1 รอบก่อน)</p></li>
-    <li><h3>กดลิงก์เข้าห้อง</h3><p>เปิดลิงก์ที่แอดมินแจก ใส่ชื่อในเกมให้ตรง แล้วกด "เข้าห้องเสียง" แอปจะเด้งขึ้นมาต่อให้เอง</p></li>
-    <li><h3>กดยืนยันในเกม</h3><p>เข้าเซิร์ฟแล้วจะมีหน้าต่างถามว่าแอปนี้ของเราไหม กดยืนยัน จบ ไม่ต้องล็อกอิน Xbox</p></li>
+    <li><h3>ลงแอป</h3><p>โหลดด้านบนตามเครื่องที่ใช้ (PC ลง Mumble + ปลั๊กอิน DOGSKIN)</p></li>
+    <li><h3>เปิดลิงก์จากแอดมิน</h3><p>ใส่ชื่อ Xbox ให้ตรงกับในเกม กด "เพิ่มเซิร์ฟเข้ามายคราฟ" ครั้งเดียว</p></li>
+    <li><h3>เข้าห้องเสียง</h3><p>กด "เข้าห้องเสียง" แอปเด้งขึ้นมาต่อให้เอง แล้วเข้าเกม ถือไมค์เพื่อเปิด</p></li>
   </ol>
 </div></section>
 
@@ -207,19 +207,19 @@ footer .sig b{color:var(--gold)}
       <div class="row"><b>ไมค์กลุ่ม</b><span>แอดมินดึงเข้ากลุ่มแล้วได้ไมค์สีฟ้า คุยกับแก๊งได้ทั้งโลก เปิดพร้อมไมค์ปกติได้</span></div>
       <div class="row"><b>ใครพูดอยู่</b><span>ชื่อขึ้นมุมบนซ้าย และมีไอคอนไมค์ท้ายชื่อทุกคน</span></div>
     </div>
-    <p class="note"><b>เสียงเปลี่ยนตามที่</b> ยิ่งห่างยิ่งเบา ในถ้ำเสียงก้อง ใต้น้ำหรือหลังกำแพงเสียงอู้อี้ อยู่คนละมิติไม่ได้ยินกัน ใส่หูฟังจะชัดสุด</p>
+    <p class="note"><b>เสียงเปลี่ยนตามที่</b> ยิ่งห่างยิ่งเบา ได้ยินจากทิศที่เพื่อนยืน ในห้องใหญ่/ถ้ำเสียงก้อง ใต้น้ำเสียงอู้อี้ อยู่คนละมิติไม่ได้ยินกัน ใส่หูฟังจะชัดสุด</p>
   </div>
 </div></section>
 
 <section class="own" id="owners"><div class="wrap">
   <div class="sec-title"><h2>เจ้าของ<em>เซิร์ฟ</em></h2><p>ตั้งครั้งเดียว ใช้ VPS Ubuntu 1 ตัว + เซิร์ฟ Bedrock (BDS) ที่ลงแอดออนได้</p></div>
   <ol>
-    <li><div><h3>ลงแอดออน</h3><p>แตก <code>DOGSKIN-BDS-Kit.zip</code> ทับโฟลเดอร์เซิร์ฟ เปิด Beta APIs ให้โลก แล้วรีสตาร์ต</p></div></li>
-    <li><div><h3>เปิดเซิร์ฟเวอร์เสียงบน VPS</h3><p>เข้า VPS ด้วย <code>ssh root@IP</code> แล้ววางบรรทัดนี้ รอจบจะได้รหัสลับกับคำสั่งสำหรับเกม</p>
-      <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/crxytho-sketch/DOGSKIN-Voice/master/dogskin/tools/install-voice-server.sh | sudo bash</code><button type="button">คัดลอก</button></div></div></li>
-    <li><div><h3>เชื่อมเกมกับเสียง</h3><p>เข้าเกมด้วยบัญชี OP แล้วพิมพ์คำสั่งที่สคริปต์ให้มา ทำครั้งเดียว เซิร์ฟรีสตาร์ตก็ต่อเอง</p>
-      <div class="cmd"><code>/dogskin:setup IP รหัสลับ 9050</code><button type="button">คัดลอก</button></div></div></li>
-    <li><div><h3>แจกลิงก์</h3><p>ไปที่ <a href="join.html">หน้าสร้างลิงก์</a> ใส่ IP ได้ลิงก์ + QR เอาไปแปะ Discord หรือโปสเตอร์</p></div></li>
+    <li><div><h3>ลงแอดออน</h3><p>ลง <code>DOGSKIN-Voice-Mumble.mcaddon</code> (เอาแพ็ก DOGSKIN ตัวเก่าออกก่อน) เปิด Beta APIs และอนุญาต <code>@minecraft/server-net</code> ใน permissions.json แล้วรีสตาร์ต</p></div></li>
+    <li><div><h3>เปิดเซิร์ฟเวอร์เสียงบน VPS</h3><p>เข้า VPS ด้วย <code>ssh root@IP</code> แล้ววางบรรทัดนี้ ลง Mumble server + DOGSKIN Bridge ให้ครบ</p>
+      <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/crxytho-sketch/DOGSKIN-Voice/master/dogskin/mumble/install-mumble.sh | sudo bash</code><button type="button">คัดลอก</button></div></div></li>
+    <li><div><h3>เชื่อมเกมกับเสียง</h3><p>เข้าเกมด้วยบัญชี OP แล้วพิมพ์คำสั่งที่สคริปต์ให้มา ทำครั้งเดียว เช็กได้ด้วย <code>/dogskin:status</code></p>
+      <div class="cmd"><code>/dogskin:setup IP รหัสลับ 9060</code><button type="button">คัดลอก</button></div></div></li>
+    <li><div><h3>แจกลิงก์</h3><p>ไปที่ <a href="admin.html">หน้าแอดมิน</a> ใส่ชื่อเซิร์ฟ ที่อยู่ พอร์ต (เหมือนหน้าเพิ่มเซิร์ฟในมายคราฟ) ได้ลิงก์ + QR เอาไปแปะ Discord หรือโปสเตอร์</p></div></li>
   </ol>
 </div></section>
 
@@ -228,10 +228,10 @@ footer .sig b{color:var(--gold)}
   <div class="faq">
     <details><summary>เสียตังไหม</summary><p>แอปฟรี ผู้เล่นไม่ต้องจ่ายอะไร เจ้าของเซิร์ฟจ่ายแค่ค่า VPS</p></details>
     <details><summary>เครื่องจะแลกไหม</summary><p>เบามาก ใช้เน็ตประมาณ 32 kbps ต่อคนที่พูด RAM ราว 100–200 MB มือถือสเปกต่ำที่เปิดเกมกับแอปในเครื่องเดียวอาจหน่วงนิดหน่อย ลด Render Distance ช่วยได้</p></details>
-    <details><summary>iPhone ใช้ได้ไหม</summary><p>ได้ แต่ยังไม่มีใน App Store ต้องลงไฟล์ .ipa ผ่าน Sideloadly ด้วย Apple ID ตัวเอง และลงซ้ำทุก 7 วัน</p></details>
+    <details><summary>iPhone ใช้ได้ไหม</summary><p>ได้ ใช้แอป Mumble จาก App Store ฟรี คุยได้ปกติแต่ได้ยินทุกคนในห้องเสียง ไม่มีเสียง 3D ส่วนเพื่อนที่ใช้ PC / Android ยังได้ยินคุณตามระยะในเกม</p></details>
     <details><summary>เล่นบน Xbox / PlayStation / Switch ได้ไหม</summary><p>เล่นเกมบนคอนโซลได้ แต่เปิดแอปในมือถือหรือคอมข้างๆ แทน เพราะคอนโซลลงแอปเสริมไม่ได้</p></details>
     <details><summary>ใช้กับ Realms ได้ไหม</summary><p>ไม่ได้ ต้องเป็นเซิร์ฟ Bedrock Dedicated Server ที่ลงแอดออนได้</p></details>
-    <details><summary>กดลิงก์แล้วหน้าต่างยืนยันไม่เด้ง</summary><p>ชื่อที่พิมพ์ไม่ตรงกับชื่อในเกม ลองกดลิงก์ใหม่ หรือในแอปกด Connect เอง แล้วพิมพ์ <code>/vcbind รหัส</code> ตามที่แอปขึ้น</p></details>
+    <details><summary>เข้าห้องเสียงแล้วไม่ได้ยินใคร</summary><p>ชื่อใน Mumble ต้องตรงกับชื่อ Xbox ในเกม (ตัวใหญ่ตัวเล็กไม่เป็นไร) และต้องถือไมค์ DOGSKIN เปิดก่อนถึงจะพูดได้ พิมพ์ <code>/dogskin:status</code> ในเกมเพื่อดูว่าแอปเชื่อมแล้วหรือยัง</p></details>
   </div>
 </div></section>
 
@@ -256,16 +256,16 @@ document.querySelectorAll("a.src").forEach(a => { a.href = base || "https://gith
 
 const ua = navigator.userAgent;
 const me = /Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)?"ios":/Mac/i.test(ua)?"mac":/Win/i.test(ua)?"win":/Linux/i.test(ua)?"linux":"";
+const pc = me==="win"||me==="mac"||me==="linux";
 const plats = [
-  {id:"android", name:"Android", desc:"โหลด .apk แล้วกดติดตั้ง ถ้าเครื่องเตือนให้กดอนุญาตจากแหล่งนี้", file:"DOGSKIN-Voice-Android.apk", btn:"โหลด APK"},
-  {id:"win", name:"Windows", desc:"แตก zip ก่อน แล้วเปิด DOGSKIN Voice.exe ขึ้นจอฟ้าให้กด More info → Run anyway", file:"DOGSKIN-Voice-Windows-x64.zip", btn:"โหลด Windows"},
-  {id:"ios", name:"iOS (iPhone / iPad)", desc:"ไฟล์ .ipa ลงผ่าน Sideloadly บนคอม", file:"DOGSKIN-Voice-iOS-unsigned.ipa", btn:"โหลด IPA"},
-  {id:"mac", name:"Mac", desc:"ชิป M1 ขึ้นไป ลากแอปใส่ Applications ถ้าเปิดไม่ได้: ตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → เปิดต่อไป (Open Anyway)", file:"DOGSKIN-Voice-macOS.dmg", btn:"โหลด Mac"},
-  {id:"linux", name:"Linux", desc:"x64 แตกไฟล์แล้วรัน dogskin-voice", file:"DOGSKIN-Voice-Linux-x64.tar.gz", btn:"โหลด Linux"}
+  {id:"android", name:"Android", desc:"แอป DOGSKIN Voice เสียง 3D ตามตำแหน่งในเกม ตัดเสียงรบกวน ลดเสียงเกมตอนเพื่อนพูด ถ้าเครื่องเตือนให้กดอนุญาตจากแหล่งนี้", href:dl("DOGSKIN-Voice-Mumble-Android.apk"), btn:"โหลด APK"},
+  {id:"pc", name:"PC · Mac · Linux", desc:"ลง Mumble จาก mumble.info ก่อน แล้วโหลดปลั๊กอินนี้ ดับเบิลคลิกเพื่อติดตั้ง ได้เสียง 3D ครบ", href:dl("DOGSKIN-Voice.mumble_plugin"), btn:"โหลดปลั๊กอิน"},
+  {id:"ios", name:"iPhone / iPad", desc:"ใช้แอป Mumble จาก App Store ฟรี ได้ยินทุกคนในห้องเสียง (ไม่มีเสียง 3D)", href:"https://apps.apple.com/app/mumble/id443472808", btn:"เปิด App Store"}
 ];
-plats.sort((a,b) => (b.id===me) - (a.id===me));
+const mine = pc ? "pc" : me;
+plats.sort((a,b) => (b.id===mine) - (a.id===mine));
 document.getElementById("plats").innerHTML = plats.map(p =>
-  `<div class="plat${p.id===me?" me":""}"><span class="me-tag">เครื่องคุณ</span><h3>${p.name}</h3><p>${p.desc}</p><a href="${dl(p.file)}">${p.btn}</a></div>`).join("");
+  `<div class="plat${p.id===mine?" me":""}"><span class="me-tag">เครื่องคุณ</span><h3>${p.name}</h3><p>${p.desc}</p><a href="${p.href}">${p.btn}</a></div>`).join("");
 
 document.querySelectorAll(".cmd button").forEach(b => b.addEventListener("click", async () => {
   const el = b.previousElementSibling;
