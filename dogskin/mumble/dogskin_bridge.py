@@ -147,6 +147,40 @@ class State:
                 "v": me["v"],
             }
 
+    def routes(self, talking):
+        """For the Mumble server: who may hear whom right now (text, names normalized)."""
+        now = time.monotonic()
+        with self.lock:
+            for n in talking:
+                c = self.clients.get(n)
+                if c is None:
+                    # an app that does not ask the bridge itself (iPhone): only its talking is known
+                    self.clients[n] = {"at": 0.0, "kind": "mumble", "talk_until": now + TALK_HOLD}
+                else:
+                    c["talk_until"] = now + TALK_HOLD
+            if not self.game_at or now - self.game_at > GAME_STALE:
+                return "off\n"
+            players = self.players
+            lines = ["ok", "\t".join(["in"] + list(players.keys()))]
+            for lname, me in players.items():
+                heard = []
+                mx, my, mz = me["p"]
+                for oname, o in players.items():
+                    if oname == lname or me["df"]:
+                        continue
+                    m = o["m"]
+                    if m == MODE_WORLD:
+                        heard.append(oname)
+                    elif m == MODE_GROUP:
+                        if me["g"] >= 0 and o["g"] == me["g"]:
+                            heard.append(oname)
+                    elif m == MODE_NEAR and o["d"] == me["d"]:
+                        ox, oy, oz = o["p"]
+                        if (ox - mx) ** 2 + (oy - my) ** 2 + (oz - mz) ** 2 <= (o["r"] + RANGE_SLACK) ** 2:
+                            heard.append(oname)
+                lines.append("\t".join(["h", lname] + heard))
+            return "\n".join(lines) + "\n"
+
     def status(self):
         now = time.monotonic()
         with self.lock:
@@ -205,6 +239,17 @@ class Handler(BaseHTTPRequestHandler):
             talking = (q.get("t") or ["0"])[0] == "1"
             kind = (q.get("c") or ["pc"])[0][:12]
             return self.send_json(200, STATE.client_poll(name, talking, kind))
+        if url.path == "/v1/routes":
+            if self.client_address[0] not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+                return self.send_json(403, {"ok": False})
+            talking = [norm(n) for n in (q.get("t") or [""])[0].split(",") if n.strip()]
+            data = STATE.routes(talking).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if url.path in ("/", "/v1/status"):
             return self.send_json(200, STATE.status())
         self.send_json(404, {"ok": False})

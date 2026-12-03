@@ -129,6 +129,53 @@ systemctl daemon-reload
 systemctl enable "$BRIDGE_SERVICE" >/dev/null
 systemctl restart "$BRIDGE_SERVICE"
 
+# ------------------------------------------------------------------ DOGSKIN routing for the Mumble server
+# A Mumble server build that only sends a voice to players who may hear it in Minecraft
+# (in range / same group / whole-world mic) - so it also works for iPhone apps. Falls back to the
+# normal server if anything is missing.
+ROUTED=0
+if [ "$(uname -m)" = "x86_64" ] && [ "${DOGSKIN_ROUTING:-on}" != "off" ]; then
+  say "ติดตั้ง Mumble server แบบ DOGSKIN (ส่งเสียงเฉพาะคนในระยะ)"
+  RT=$(mktemp -d)
+  if curl -fsSL -o "$RT/s.tgz" "https://github.com/$REPO/releases/latest/download/DOGSKIN-Mumble-Server-linux-x64.tar.gz" \
+     || curl -fsSL -o "$RT/s.tgz" "$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=30" | python3 -c 'import json,sys
+for r in json.load(sys.stdin):
+    for a in r.get("assets",[]):
+        if a["name"]=="DOGSKIN-Mumble-Server-linux-x64.tar.gz": print(a["browser_download_url"]); sys.exit()')"; then
+    tar xzf "$RT/s.tgz" -C "$RT"
+    if [ -x "$RT/dogskin-mumble-server/mumble-server" ] && ! ldd "$RT/dogskin-mumble-server/mumble-server" | grep -q "not found"; then
+      mkdir -p "$BASE/mumble-server"
+      install -m 755 "$RT/dogskin-mumble-server/mumble-server" "$BASE/mumble-server/mumble-server"
+      cp "$RT/dogskin-mumble-server/LICENSE-Mumble.txt" "$BASE/mumble-server/" 2>/dev/null || true
+      chmod 755 "$BASE" "$BASE/mumble-server"
+      mkdir -p /etc/systemd/system/mumble-server.service.d
+      cat > /etc/systemd/system/mumble-server.service.d/dogskin.conf <<EOF
+[Service]
+Type=simple
+PIDFile=
+Environment=DOGSKIN_BRIDGE=127.0.0.1:$BPORT
+ExecStart=
+ExecStart=$BASE/mumble-server/mumble-server -fg -ini $INI
+EOF
+      systemctl daemon-reload
+      systemctl restart mumble-server
+      sleep 2
+      if systemctl is-active --quiet mumble-server; then
+        ROUTED=1
+      else
+        echo "ตัว DOGSKIN เปิดไม่ขึ้น กลับไปใช้ Mumble server ปกติ"
+        rm -f /etc/systemd/system/mumble-server.service.d/dogskin.conf
+        systemctl daemon-reload; systemctl restart mumble-server
+      fi
+    else
+      echo "ไฟล์ไม่ครบ ใช้ Mumble server ปกติไปก่อน"
+    fi
+  else
+    echo "ยังไม่มีไฟล์ DOGSKIN-Mumble-Server บน GitHub (กด Run workflow ก่อน) ใช้ Mumble server ปกติไปก่อน"
+  fi
+  rm -rf "$RT"
+fi
+
 # ------------------------------------------------------------------ firewall
 say "เปิดพอร์ต $MPORT (TCP+UDP) และ $BPORT (TCP)"
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
@@ -152,7 +199,7 @@ cat <<EOF
 =====================================================================
   DOGSKIN Voice (Mumble)
 =====================================================================
-  Mumble server   : $(ok mumble-server)   พอร์ต $MPORT (TCP+UDP)
+  Mumble server   : $(ok mumble-server)   พอร์ต $MPORT (TCP+UDP)   $( [ "$ROUTED" = 1 ] && echo "แบบ DOGSKIN: iPhone ได้ยินแค่คนในระยะ" || echo "แบบปกติ")
   DOGSKIN Bridge  : $(ok $BRIDGE_SERVICE)   พอร์ต $BPORT (TCP)
   IP เครื่องนี้     : $IP
 

@@ -228,7 +228,7 @@ footer .sig b{color:var(--gold)}
   <div class="faq">
     <details><summary>เสียตังไหม</summary><p>แอปฟรี ผู้เล่นไม่ต้องจ่ายอะไร เจ้าของเซิร์ฟจ่ายแค่ค่า VPS</p></details>
     <details><summary>เครื่องจะแลกไหม</summary><p>เบามาก ใช้เน็ตประมาณ 32 kbps ต่อคนที่พูด RAM ราว 100–200 MB มือถือสเปกต่ำที่เปิดเกมกับแอปในเครื่องเดียวอาจหน่วงนิดหน่อย ลด Render Distance ช่วยได้</p></details>
-    <details><summary>iPhone ใช้ได้ไหม</summary><p>ได้ ใช้แอป Mumble จาก App Store ฟรี คุยได้ปกติแต่ได้ยินทุกคนในห้องเสียง ไม่มีเสียง 3D ส่วนเพื่อนที่ใช้ PC / Android ยังได้ยินคุณตามระยะในเกม</p></details>
+    <details><summary>iPhone ใช้ได้ไหม</summary><p>ได้ ใช้แอป Mumble จาก App Store (หรือ Mumblers) ฟรี เซิร์ฟจะส่งเสียงให้เฉพาะคนที่วงไมค์มาถึง ไมค์โลก/กลุ่มใช้ได้ ที่ไม่มีคือเสียงค่อยๆ เบาตามระยะกับเสียงซ้าย-ขวา</p></details>
     <details><summary>เล่นบน Xbox / PlayStation / Switch ได้ไหม</summary><p>เล่นเกมบนคอนโซลได้ แต่เปิดแอปในมือถือหรือคอมข้างๆ แทน เพราะคอนโซลลงแอปเสริมไม่ได้</p></details>
     <details><summary>ใช้กับ Realms ได้ไหม</summary><p>ไม่ได้ ต้องเป็นเซิร์ฟ Bedrock Dedicated Server ที่ลงแอดออนได้</p></details>
     <details><summary>เข้าห้องเสียงแล้วไม่ได้ยินใคร</summary><p>ชื่อใน Mumble ต้องตรงกับชื่อ Xbox ในเกม (ตัวใหญ่ตัวเล็กไม่เป็นไร) และต้องถือไมค์ DOGSKIN เปิดก่อนถึงจะพูดได้ พิมพ์ <code>/dogskin:status</code> ในเกมเพื่อดูว่าแอปเชื่อมแล้วหรือยัง</p></details>
@@ -260,7 +260,7 @@ const pc = me==="win"||me==="mac"||me==="linux";
 const plats = [
   {id:"android", name:"Android", desc:"แอป DOGSKIN Voice เสียง 3D ตามตำแหน่งในเกม ตัดเสียงรบกวน ลดเสียงเกมตอนเพื่อนพูด ถ้าเครื่องเตือนให้กดอนุญาตจากแหล่งนี้", href:dl("DOGSKIN-Voice-Mumble-Android.apk"), btn:"โหลด APK"},
   {id:"pc", name:"PC · Mac · Linux", desc:"ลง Mumble จาก mumble.info ก่อน แล้วโหลดปลั๊กอินนี้ ดับเบิลคลิกเพื่อติดตั้ง ได้เสียง 3D ครบ", href:dl("DOGSKIN-Voice.mumble_plugin"), btn:"โหลดปลั๊กอิน"},
-  {id:"ios", name:"iPhone / iPad", desc:"ใช้แอป Mumble จาก App Store ฟรี ได้ยินทุกคนในห้องเสียง (ไม่มีเสียง 3D)", href:"https://apps.apple.com/app/mumble/id443472808", btn:"เปิด App Store"}
+  {id:"ios", name:"iPhone / iPad", desc:"ใช้แอป Mumble จาก App Store ฟรี วงไมค์ ไมค์โลก ไมค์กลุ่ม ใช้ได้ (ไม่มีเสียงซ้าย-ขวา)", href:"https://apps.apple.com/app/mumble/id443472808", btn:"เปิด App Store"}
 ];
 const mine = pc ? "pc" : me;
 plats.sort((a,b) => (b.id===mine) - (a.id===mine));
