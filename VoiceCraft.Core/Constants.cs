@@ -71,6 +71,7 @@ namespace VoiceCraft.Core
         public static readonly Guid LethalCraftGuid = Guid.Parse("8d7616ce-cc2e-45af-a1c0-0456c09b998c");
         public static readonly Guid BlockSenseSpawnGuid = Guid.Parse("EDC317D4-687D-4607-ABE6-9C14C29054E9");
         public static readonly Guid SineSmpBaseGuid = Guid.Parse("3FAD5542-64F2-4A00-A4C2-534A517CCDE1");
+        public static readonly Guid DogskinBackgroundGuid = Guid.Parse("d0a5c1e2-7f3b-4c2a-9b6e-0d06511c1a01");
 
         //Themes
         public static readonly Guid DarkThemeGuid = Guid.Parse("cf8e39fe-21cc-4210-91e6-d206e22ca52e");

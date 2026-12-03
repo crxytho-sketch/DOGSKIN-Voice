@@ -278,12 +278,13 @@
   "ThemesService": {
     "Themes": {
       "Default": "Default",
-      "Dark": "Dark",
+      "Dark": "DOGSKIN",
       "DarkPurple": "Dark Purple",
       "DarkGreen": "Dark Green",
       "Light": "Light"
     },
     "BackgroundImages": {
+      "Dogskin": "DOGSKIN",
       "None": "None",
       "DockNight": "Dock Night",
       "DockDay": "Dock Day",

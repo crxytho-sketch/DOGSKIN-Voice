@@ -111,7 +111,7 @@ export class DogskinGroups {
     public async ShowMainMenu(player: Player): Promise<void> {
         if (!IsOperator(player)) return this.ShowMyGroup(player);
         const groups = this.All();
-        const form = new ActionFormData().title("§6DOGSKIN §r- กลุ่มเสียง").body("เลือกกลุ่ม หรือสร้างกลุ่มใหม่");
+        const form = new ActionFormData().title("§l§cDOG§eSKIN§r §r- กลุ่มเสียง").body("เลือกกลุ่ม หรือสร้างกลุ่มใหม่");
         for (const g of groups) form.button(`${g.name}\n§8${g.members.length} คน · หัวหน้า ${DogskinGroups.NameOf(g, g.leader)}`);
         form.button("§a+ สร้างกลุ่มใหม่");
         const res = await form.show(player);
@@ -134,7 +134,7 @@ export class DogskinGroups {
         const group = this.Of(player.id);
         if (!group) {
             if (IsOperator(player)) return this.ShowMainMenu(player);
-            await new ActionFormData().title("§6DOGSKIN §r- กลุ่มเสียง").body("คุณยังไม่ได้อยู่ในกลุ่มเสียง\nให้แอดมินดึงคุณเข้ากลุ่มก่อน").button("ปิด").show(player);
+            await new ActionFormData().title("§l§cDOG§eSKIN§r §r- กลุ่มเสียง").body("คุณยังไม่ได้อยู่ในกลุ่มเสียง\nให้แอดมินดึงคุณเข้ากลุ่มก่อน").button("ปิด").show(player);
             return;
         }
         if (this.CanManage(player, group)) return this.ShowGroup(player, group);

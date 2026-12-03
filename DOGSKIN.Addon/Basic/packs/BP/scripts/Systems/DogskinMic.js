@@ -46,13 +46,13 @@ const G = {
     idle: "", talk: "", offline: "", muted: "", group: "", world: "",
 };
 const COLORS = [
-    { name: "ส้ม DOGSKIN", code: "§6", rgb: { red: 1.0, green: 0.55, blue: 0.1 } },
+    { name: "แดง DOGSKIN", code: "§c", rgb: { red: 0.9, green: 0.08, blue: 0.1 } },
     { name: "เขียว", code: "§a", rgb: { red: 0.3, green: 1.0, blue: 0.3 } },
     { name: "ฟ้า", code: "§b", rgb: { red: 0.25, green: 0.85, blue: 1.0 } },
     { name: "น้ำเงิน", code: "§9", rgb: { red: 0.2, green: 0.4, blue: 1.0 } },
     { name: "ม่วง", code: "§d", rgb: { red: 0.75, green: 0.35, blue: 1.0 } },
     { name: "ชมพู", code: "§d", rgb: { red: 1.0, green: 0.4, blue: 0.7 } },
-    { name: "แดง", code: "§c", rgb: { red: 1.0, green: 0.15, blue: 0.15 } },
+    { name: "ส้ม", code: "§6", rgb: { red: 1.0, green: 0.55, blue: 0.1 } },
     { name: "เหลือง", code: "§e", rgb: { red: 1.0, green: 0.92, blue: 0.2 } },
     { name: "ขาว", code: "§f", rgb: { red: 1.0, green: 1.0, blue: 1.0 } },
 ];
@@ -283,7 +283,7 @@ export class DogskinMic {
         this._showRingUntil.set(player.id, Date.now() + 15_000);
         const current = worldMode ? "§aทั้งโลก" : `§e${range ?? DEFAULT_RANGE} บล็อก`;
         const form = new ActionFormData()
-            .title("§6DOGSKIN §r- วงไมค์")
+            .title("§l§cDOG§eSKIN§r §r- วงไมค์")
             .body(`ตอนนี้: ${current}§r\nสีวงกลม: ${color.code}${color.name}`);
         for (const p of PRESETS)
             form.button(`${!worldMode && p === range ? "§a» " : ""}${p} บล็อก`);
@@ -318,7 +318,7 @@ export class DogskinMic {
     }
     ShowCustomRange(player) {
         new ModalFormData()
-            .title("§6DOGSKIN §r- ใส่ระยะเอง")
+            .title("§l§cDOG§eSKIN§r §r- ใส่ระยะเอง")
             .textField("ระยะเสียง (1-64 บล็อก)", "เช่น 20", { defaultValue: String(DogskinMic.Range(player) ?? "") })
             .show(player)
             .then(res => {
@@ -331,7 +331,7 @@ export class DogskinMic {
             .catch(() => undefined);
     }
     ShowColorMenu(player) {
-        const form = new ActionFormData().title("§6DOGSKIN §r- สีวงกลม");
+        const form = new ActionFormData().title("§l§cDOG§eSKIN§r §r- สีวงกลม");
         for (const c of COLORS)
             form.button(`${c.code}■ §r${c.name}`);
         form.show(player).then(res => {

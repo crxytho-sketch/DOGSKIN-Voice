@@ -277,12 +277,13 @@
   "ThemesService": {
     "Themes": {
       "Default": "默认",
-      "Dark": "深色",
+      "Dark": "DOGSKIN",
       "DarkPurple": "深紫色",
       "DarkGreen": "深绿色",
       "Light": "浅色"
     },
     "BackgroundImages": {
+      "Dogskin": "DOGSKIN",
       "None": "无",
       "DockNight": "码头夜景",
       "DockDay": "码头日景",

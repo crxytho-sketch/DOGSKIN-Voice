@@ -88,7 +88,7 @@ export class DogskinAutoLink {
         this._asking.add(player.id);
 
         new MessageFormData()
-            .title("§6DOGSKIN Voice")
+            .title("§l§cDOG§eSKIN§r Voice")
             .body(`มีแอป DOGSKIN Voice ขอเชื่อมกับตัวละคร §e${player.name}§r\n\n` +
                 `ถ้าคุณเพิ่งกดลิงก์เข้าห้องเสียง ให้กด §aยืนยัน§r\n` +
                 `ถ้าไม่ใช่คุณ ให้กด §cไม่ใช่ฉัน§r\n\n` +

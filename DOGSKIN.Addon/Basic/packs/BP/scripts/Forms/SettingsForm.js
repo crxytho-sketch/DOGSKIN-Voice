@@ -13,7 +13,7 @@ export class SettingsForm {
         this._aes = _aes;
     }
     _form = () => new ActionFormData()
-        .title("§6DOGSKIN Voice§r - Settings")
+        .title("§l§cDOG§eSKIN§r Voice§r - Settings")
         .button("General")
         .button("Effects")
         .button("Players")

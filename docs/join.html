@@ -5,77 +5,78 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>เข้าห้องเสียง · DOGSKIN</title>
 <meta name="description" content="กดเข้าห้องเสียง DOGSKIN Voice ของเซิร์ฟเวอร์ Minecraft Bedrock">
+<meta name="theme-color" content="#0b0505">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/favicon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;600&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,600;1,800;1,900&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/*
-VOICE: one friendly task, Thai, no clutter.
-IDEA: a Minecraft server ticket: server name big, one orange "join" button, then a quiet fallback.
-PICTURE: the pixel DOGSKIN dog on a ticket card with a perforated edge.
-COLOUR and TYPE: same night palette as the main site; Mitr titles, IBM Plex Sans Thai body.
-LAYOUT: single centred column; owner link maker appears when no server is in the link.
-*/
-:root{color-scheme:dark;--bg:#16131f;--bg2:#1f1a2c;--bg3:#2a2340;--ink:#f4ecff;--mute:#b8aecb;--or:#f58c28;--or2:#ffb065;--cr:#fff0dc;--line:#3a3150;--ok:#7ee06a}
+:root{color-scheme:dark;--ink:#0b0505;--ink2:#160909;--ink3:#221010;--line:#3d1a1a;--red:#e3141b;--red2:#ff3b30;--blood:#7d0a0e;--gold:#ffd21f;--gold2:#fff1a6;--bone:#f6efe6;--mute:#bfaea6}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,#2b2050 0%,var(--bg) 60%);color:var(--ink);font:16px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:32px 16px}
-a{color:var(--or2)}
-h1,h2{font-family:Mitr,sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
-h1{font-size:clamp(28px,6vw,40px)}h2{font-size:22px}
-.top{display:flex;align-items:center;gap:10px;font:700 22px "Pixelify Sans",monospace;color:var(--ink);text-decoration:none;margin-bottom:22px}
-.top svg{width:34px;height:34px;shape-rendering:crispEdges}
-.card{width:100%;max-width:520px;background:var(--bg2);border-radius:18px;box-shadow:0 0 0 2px var(--line),0 24px 60px rgba(0,0,0,.45);overflow:hidden}
-.card .head{padding:26px 26px 22px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:18px;align-items:center;border-bottom:3px dashed var(--line)}
-.card .head svg{width:72px;height:72px;shape-rendering:crispEdges;background:#0f0c18;border-radius:14px;padding:8px}
-.label{color:var(--mute);font-size:14px}
-.addr{font:15px ui-monospace,Menlo,monospace;color:var(--cr);overflow-wrap:anywhere;margin-top:4px}
-.body{padding:24px 26px 28px;display:grid;gap:16px}
-label{font-weight:600;font-size:15px}
-input{width:100%;min-height:50px;margin-top:6px;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:#0f0c18;color:var(--ink);font:16px "IBM Plex Sans Thai",sans-serif}
-input:focus{outline:none;border-color:var(--or)}
+body{margin:0;min-height:100vh;color:var(--bone);font:16px/1.6 Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px;
+  background:linear-gradient(rgba(11,5,5,.82),rgba(11,5,5,.94)),url(img/cover.jpg) center/cover fixed,var(--ink)}
+a{color:var(--gold)}
+h1,h2{font-family:Kanit,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font:italic 900 clamp(30px,7vw,46px)/1 Kanit,sans-serif;text-transform:uppercase;color:var(--gold);text-shadow:3px 3px 0 #000}
+h2{font:italic 800 24px Kanit,sans-serif}
+.top{display:flex;align-items:center;gap:10px;font:italic 900 24px Kanit,sans-serif;color:var(--bone);text-decoration:none;margin-bottom:22px}
+.top img{width:40px;height:40px;border-radius:9px;border:2px solid var(--gold)}
+.top b{color:var(--gold)}
+.card{width:100%;max-width:520px;background:var(--ink2);border:3px solid #000;box-shadow:10px 10px 0 var(--red);position:relative}
+.card .head{padding:24px 24px 22px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:18px;align-items:center;border-bottom:3px dashed var(--line);background:linear-gradient(120deg,rgba(227,20,27,.22),transparent 60%)}
+.card .head img{width:84px;height:84px;object-fit:cover;border:3px solid var(--bone);transform:rotate(-4deg);box-shadow:4px 4px 0 #000}
+.label{color:var(--mute);font:600 14px Kanit,sans-serif;letter-spacing:.06em}
+.addr{font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--gold2);overflow-wrap:anywhere;margin-top:6px}
+.body{padding:24px 24px 26px;display:grid;gap:16px}
+label{font:600 16px Kanit,sans-serif}
+input{width:100%;min-height:52px;margin-top:6px;padding:12px 14px;border:2px solid var(--line);background:#000;color:var(--bone);font:17px Sarabun,sans-serif}
+input:focus{outline:none;border-color:var(--gold)}
 .hint{color:var(--mute);font-size:14px;margin-top:6px}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:14px 22px;border-radius:12px;font:600 19px Mitr,sans-serif;text-decoration:none;border:0;cursor:pointer;color:#1a1208;background:var(--or);box-shadow:0 5px 0 #a9560f}
-.btn:hover{background:var(--or2)}.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #a9560f}
-.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);font-size:16px;min-height:48px}
-.btn.ghost:hover{box-shadow:inset 0 0 0 2px var(--or)}
-:focus-visible{outline:3px solid var(--cr);outline-offset:3px}
-.after{display:none;background:var(--bg3);border-radius:12px;padding:16px;font-size:15px;color:var(--mute)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;padding:14px 22px;font:italic 900 22px Kanit,sans-serif;text-transform:uppercase;text-decoration:none;border:3px solid #000;cursor:pointer;color:var(--ink);background:var(--gold);box-shadow:6px 6px 0 var(--red);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--red)}
+.btn:active{transform:translate(4px,4px);box-shadow:2px 2px 0 var(--red)}
+.btn.ghost{background:transparent;color:var(--bone);border-color:var(--gold);box-shadow:none;font-size:17px;min-height:48px}
+.btn.ghost:hover{background:var(--gold);color:var(--ink);transform:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.after{display:none;background:var(--ink3);border-left:5px solid var(--red);padding:16px;font-size:15px;color:var(--mute)}
 .after.show{display:block}
-.after b{color:var(--ink)}
-.dls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin-top:12px}
-.dls a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;box-shadow:inset 0 0 0 2px var(--line)}
-.dls a.me{box-shadow:inset 0 0 0 2px var(--or)}
-details{border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute);font-size:15px}
+.after b{color:var(--bone)}
+.dls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin-top:12px}
+.dls a{display:flex;align-items:center;justify-content:center;min-height:44px;background:#000;color:var(--bone);text-decoration:none;font:700 15px Kanit,sans-serif;border:2px solid var(--line)}
+.dls a.me{border-color:var(--gold);color:var(--gold)}
+details{border-top:2px dashed var(--line);padding-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute);font:600 15px Kanit,sans-serif}
 .copyrow{display:flex;gap:8px;margin-top:8px}
-.copyrow code{flex:1;padding:10px 12px;border-radius:8px;background:#0f0c18;font:14px ui-monospace,Menlo,monospace;color:var(--cr);overflow-wrap:anywhere}
-.copyrow button{flex:none;min-width:76px;min-height:44px;border-radius:8px;border:0;background:var(--bg3);color:var(--or2);font:600 14px "IBM Plex Sans Thai",sans-serif;cursor:pointer}
+.copyrow code{flex:1;padding:10px 12px;background:#000;border:2px solid var(--line);font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--gold2);overflow-wrap:anywhere}
+.copyrow button{flex:none;min-width:80px;min-height:44px;border:2px solid var(--gold);background:transparent;color:var(--gold);font:700 14px Kanit,sans-serif;cursor:pointer}
+.copyrow button:hover{background:var(--gold);color:var(--ink)}
 ol{margin:8px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
 .steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:13px;color:var(--mute);text-align:center}
-.steps3 span{display:block;font:700 18px "Pixelify Sans",monospace;color:var(--or)}
-#maker[hidden],#joiner[hidden]{display:none}
-.qr{display:grid;place-items:center;background:#fff;border-radius:12px;padding:14px;width:max-content;margin:0 auto}
-.foot{margin-top:24px;color:var(--mute);font-size:13px;text-align:center;max-width:520px}
+.steps3 span{display:block;font:italic 900 30px/1 Kanit,sans-serif;color:var(--gold);text-shadow:2px 2px 0 #000;margin-bottom:4px}
+#maker[hidden],#joiner[hidden],.qr[hidden]{display:none}
+.qr{display:grid;place-items:center;background:#fff;padding:14px;width:max-content;margin:0 auto;border:3px solid #000;box-shadow:6px 6px 0 var(--red)}
+.foot{margin-top:28px;color:var(--mute);font-size:13px;text-align:center;max-width:520px}
 </style>
 </head>
 <body>
-<a class="top" href="./"><svg class="dog" viewBox="0 0 16 16" aria-hidden="true"></svg>DOGSKIN</a>
+<a class="top" href="./"><img src="img/favicon-192.png" alt="">DOG<b>SKIN</b></a>
 
 <main class="card" id="joiner" hidden>
   <div class="head">
-    <svg class="dog" viewBox="0 0 16 16" aria-hidden="true"></svg>
+    <img src="img/face-512.jpg" alt="">
     <div><div class="label">ห้องเสียงของเซิร์ฟเวอร์</div><h1 id="srvName">DOGSKIN</h1><div class="addr" id="srvAddr"></div></div>
   </div>
   <div class="body">
-    <div class="steps3"><div><span>1</span>ใส่ชื่อ Xbox</div><div><span>2</span>กดเข้าห้องเสียง</div><div><span>3</span>กดยืนยันในเกม</div></div>
+    <div class="steps3"><div><span>1</span>ใส่ชื่อในเกม</div><div><span>2</span>กดเข้าห้อง</div><div><span>3</span>กดยืนยันในเกม</div></div>
     <div>
-      <label for="gt">ชื่อ Xbox (Gamertag) ที่ใช้เล่น</label>
+      <label for="gt">ชื่อในเกม (Gamertag)</label>
       <input id="gt" autocomplete="nickname" placeholder="เช่น Steve Gamer" maxlength="32">
-      <p class="hint">ตอนเข้าเกม ระบบจะเด้งหน้าต่างให้กดยืนยันแค่ครั้งแรกครั้งเดียว ไม่ต้องพิมพ์คำสั่งในแชท</p>
+      <p class="hint">พิมพ์ให้ตรงกับชื่อบนหัวตัวละคร เข้าเกมแล้วกดยืนยันครั้งแรกครั้งเดียว ไม่ต้องล็อกอิน Xbox</p>
     </div>
     <button class="btn" id="joinBtn" type="button">เข้าห้องเสียง</button>
     <div class="after" id="after">
-      <b>แอปไม่เปิดใช่ไหม?</b> ลองติดตั้งแอป DOGSKIN Voice ก่อน แล้วกลับมากดปุ่มด้านบนอีกครั้ง
+      <b>แอปไม่เด้งขึ้นมา?</b> ยังไม่ได้ลงแอปแน่ๆ โหลดก่อน (Windows เปิดแอป 1 รอบ) แล้วกลับมากดปุ่มอีกที
       <div class="dls" id="dls"></div>
     </div>
     <details>
@@ -100,7 +101,7 @@ ol{margin:8px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
   </div>
 </main>
 
-<p class="foot">DOGSKIN Voice ดัดแปลงจาก VoiceCraft (GPL-3.0) · ใช้กับ Minecraft Bedrock</p>
+<p class="foot">ทำเองโดยแก๊ง DOGSKIN · ดัดแปลงจาก VoiceCraft (GPL-3.0) · Minecraft Bedrock</p>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -108,10 +109,6 @@ ol{margin:8px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
 // Set this if the site is not hosted on GitHub Pages, e.g. "yourname/DOGSKIN-Voice"
 const REPO = "";
 
-const DOG = ["................",".OO..........OO.",".ODO........ODO.",".ODDO......ODDO.",".OOOOOOOOOOOOOO.","OOOOOOOOOOOOOOOO","OOOWKOOOOOOWKOOO","OOOKKOOOOOOKKOOO","OOOOOOWWWWOOOOOO","OOOOOWWWWWWOOOOO",".OOOWWWKKWWWOOO.",".OOWWWWKKWWWWOO.","..OWWWKWWKWWWO..","...WWWWPPWWWW...","....WWWWWWWW....","................"];
-const COL = {O:"#f58c28",D:"#b25414",W:"#fff0dc",K:"#181416",P:"#f06078"};
-const dog = DOG.map((r,y)=>[...r].map((c,x)=>COL[c]?`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${COL[c]}"/>`:"").join("")).join("");
-document.querySelectorAll("svg.dog").forEach(s=>s.innerHTML=dog);
 
 const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const $ = id => document.getElementById(id);
@@ -165,7 +162,7 @@ if(srv){
 
   $("joinBtn").addEventListener("click",()=>{
     const gt = $("gt").value.trim();
-    if(!gt){ $("gt").focus(); $("gt").placeholder = "ใส่ชื่อ Xbox ก่อนนะ"; return; }
+    if(!gt){ $("gt").focus(); $("gt").placeholder = "ใส่ชื่อในเกมก่อนนะ"; return; }
     store.set("dogskin.gamertag", gt);
     const q = new URLSearchParams({ip:srv.host, port:String(srv.port), gt});
     if(srv.label) q.set("label", srv.label.slice(0,12));

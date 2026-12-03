@@ -292,13 +292,14 @@
   "ThemesService": {
     "Themes": {
       "Default": "ค่าเริ่มต้น",
-      "Dark": "มืด",
+      "Dark": "DOGSKIN",
       "DarkPurple": "ม่วงมืด",
       "DarkGreen": "เขียวมืด",
       "Light": "สว่าง",
       "Aera": "Aera"
     },
     "BackgroundImages": {
+      "Dogskin": "DOGSKIN",
       "None": "ไม่มี",
       "DockNight": "Dock Night",
       "DockDay": "Dock Day",
