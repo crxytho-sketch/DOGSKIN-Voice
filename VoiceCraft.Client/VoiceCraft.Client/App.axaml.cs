@@ -228,6 +228,10 @@ public class App : Application
 
         //Background Image Registry
         ServiceCollection.AddSingleton(new RegisteredBackgroundImage(
+            Constants.DogskinBackgroundGuid,
+            "ThemesService.BackgroundImages.Dogskin",
+            "avares://VoiceCraft.Client/Assets/dogskin-bg.jpg"));
+        ServiceCollection.AddSingleton(new RegisteredBackgroundImage(
             Constants.DockNightGuid,
             "ThemesService.BackgroundImages.DockNight",
             "avares://VoiceCraft.Client/Assets/bgdark.png"));

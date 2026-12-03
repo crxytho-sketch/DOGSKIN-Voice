@@ -3,16 +3,16 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
             <!--  Accents  -->
-            <Color x:Key="AccentColor">#1751C3</Color>
-            <Color x:Key="ErrorAccentColor">#E0A030</Color>
+            <Color x:Key="AccentColor">#D4141B</Color>
+            <Color x:Key="ErrorAccentColor">#FFD21F</Color>
             <Color x:Key="SuccessAccentColor">#3A823D</Color>
 
             <!--  Backgrounds  -->
             <Color x:Key="BackgroundColor">#88000000</Color>
             <Color x:Key="BackgroundTagColor">#88666666</Color>
-            <Color x:Key="ApplicationBackgroundColor">Black</Color>
+            <Color x:Key="ApplicationBackgroundColor">#0B0505</Color>
             <!--  We have to do this because foregrounds are broken on the avalonia notification styling.  -->
-            <Color x:Key="NotificationBackgroundColor">#222</Color>
+            <Color x:Key="NotificationBackgroundColor">#221010</Color>
             <Color x:Key="ErrorBackgroundColor">#800</Color>
             <Color x:Key="SuccessBackgroundColor">#060</Color>
         </ResourceDictionary>

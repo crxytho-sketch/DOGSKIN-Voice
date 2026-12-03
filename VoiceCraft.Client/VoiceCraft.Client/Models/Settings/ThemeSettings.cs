@@ -14,7 +14,7 @@ public class ThemeSettings : Setting<ThemeSettings>
             field = value;
             OnUpdated?.Invoke(this);
         }
-    } = Constants.DockNightGuid;
+    } = Constants.DogskinBackgroundGuid;
 
     public Guid SelectedTheme
     {
