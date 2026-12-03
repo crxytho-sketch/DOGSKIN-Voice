@@ -1,9 +1,14 @@
 cmake_minimum_required(VERSION 3.15)
-project(DogskinMumblePlugin VERSION 2.0.0 LANGUAGES C)
+project(DogskinMumblePlugin VERSION 2.0.0 LANGUAGES C CXX)
 
 add_library(dogskin SHARED dogskin_plugin.c)
 target_include_directories(dogskin PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(dogskin PROPERTIES C_STANDARD 99 C_VISIBILITY_PRESET hidden)
+if(MSVC)
+  # MSVC's C compiler does not accept MumblePlugin.h's constant initializers: build the same file as C++
+  set_source_files_properties(dogskin_plugin.c PROPERTIES LANGUAGE CXX)
+  target_compile_options(dogskin PRIVATE /TP)
+endif()
 if(WIN32)
   target_link_libraries(dogskin PRIVATE ws2_32)
   target_compile_definitions(dogskin PRIVATE _CRT_SECURE_NO_WARNINGS)
