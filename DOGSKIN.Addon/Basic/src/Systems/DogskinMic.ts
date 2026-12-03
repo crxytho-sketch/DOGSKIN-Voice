@@ -32,6 +32,12 @@ import {McApiSetEntityListenBitmaskRequestPacket} from "../API/Network/McApiPack
 import {PropertyType} from "../API/Data/Enums";
 import {DogskinGroups, GroupBit, IsOperator} from "./DogskinGroups";
 
+/** Set by DogskinVolume: opens the "how loud do I hear this player" form. */
+export let VolumeForm: ((viewer: Player, target: Player) => void) | undefined;
+export function SetVolumeForm(fn: (viewer: Player, target: Player) => void) {
+    VolumeForm = fn;
+}
+
 export const MIC = "dogskin:mic_on";
 export const MIC_OFF = "dogskin:mic_off";
 export const MIC_GROUP = "dogskin:mic_group";
@@ -42,8 +48,9 @@ const MIC_ON_KEY = "dogskin:micOn"; // player: boolean, the normal mic is switch
 const GROUP_ON_KEY = "dogskin:groupMicOn"; // player: boolean, the group mic is switched on
 export const GROUP_MENU = "dogskin:group_menu";
 export const ADMIN_MUTED_KEY = "dogskin:adminMuted";
+export const ADMIN_DEAFENED_KEY = "dogskin:adminDeafened";
 
-const PROXIMITY_BITS = 0x000F;
+const PROXIMITY_BITS = 0x002F; // visibility, range, echo, muffle + 0x0020 3D (directional)
 const WORLD_BIT = 0x0010;
 const RANGE_PROPERTY = "ProximityEffect:MaxRange";
 const RANGE_KEY = "dogskin:micRange"; // player: number, unset = server default
@@ -60,8 +67,10 @@ const HUD_PREFIX = "dskn:";
 const RING_PARTICLE = "dogskin:ring_dot";
 
 const G = {
-    idle: "", talk: "", offline: "", muted: "", group: "", world: "",
+    idle: "\uF005", talk: "\uF006", offline: "\uF007", muted: "\uF008", group: "\uF009", world: "\uF00A", deaf: "\uF00B",
 };
+/** Every DOGSKIN name-tag glyph, so we can strip ours and keep what other add-ons put in the name tag. */
+const OUR_TAG_GLYPHS = /(\s?[\uF005-\uF00B])+$/u;
 
 const COLORS: { name: string, code: string, rgb: { red: number, green: number, blue: number } }[] = [
     {name: "แดง DOGSKIN", code: "§c", rgb: {red: 0.9, green: 0.08, blue: 0.1}},
@@ -89,6 +98,7 @@ interface PlayerState {
     group: boolean;
     talkBits: number;
     muted: boolean;
+    deafened: boolean;
     talking: boolean;
     groupBit: number;
 }
@@ -125,7 +135,12 @@ export class DogskinMic {
             const player = ev.source;
             const id = ev.itemStack?.typeId;
             if (!(player instanceof Player) || !id) return;
-            if ((id === MIC || id === MIC_OFF) && player.isSneaking) this.ShowRangeMenu(player);
+            if ((id === MIC || id === MIC_OFF) && player.isSneaking) {
+                // Looking at someone? -> how loud you hear them. Otherwise -> your range menu.
+                const target = DogskinMic.LookedAtPlayer(player);
+                if (target && VolumeForm) VolumeForm(player, target);
+                else this.ShowRangeMenu(player);
+            }
             else if ((id === MIC_GROUP || id === MIC_GROUP_OFF) && player.isSneaking) void this._groups.ShowMyGroup(player).catch(() => undefined);
             else if (id === GROUP_MENU) void this._groups.ShowMainMenu(player).catch(() => undefined);
         });
@@ -399,7 +414,8 @@ export class DogskinMic {
         const muted = talkBits === 0 || player.getDynamicProperty(ADMIN_MUTED_KEY) === true;
         const lastSpoke = player.getDynamicProperty("data:lastSpoke");
         const talking = !muted && typeof lastSpoke === "number" && Date.now() - lastSpoke < TALK_WINDOW_MS;
-        return {entityId, channel, proximity, world: worldOn, group, talkBits, muted, talking, groupBit};
+        const deafened = player.getDynamicProperty(ADMIN_DEAFENED_KEY) === true;
+        return {entityId, channel, proximity, world: worldOn, group, talkBits, muted, deafened, talking, groupBit};
     }
 
     // ---------------------------------------------------------------- loop
@@ -467,28 +483,53 @@ export class DogskinMic {
         this._sent.set(st.entityId, sent);
     }
 
-    private static TagGlyph(st: PlayerState): string {
-        if (st.entityId === undefined) return G.offline;
-        if (st.muted) return G.muted;
-        if (st.talking) return st.channel === "world" ? G.world : st.channel === "group" ? G.group : G.talk;
-        return G.idle;
+    private static LookedAtPlayer(player: Player): Player | undefined {
+        try {
+            for (const hit of player.getEntitiesFromViewDirection({maxDistance: 8})) {
+                if (hit.entity instanceof Player && hit.entity.id !== player.id) return hit.entity;
+            }
+        } catch {
+            //Do Nothing
+        }
+        return undefined;
     }
 
+    private static TagGlyph(st: PlayerState): string {
+        if (st.entityId === undefined) return G.offline;
+        if (st.deafened) return G.deaf;
+        if (st.muted) return G.muted;
+        return st.talking ? G.talk : G.idle; // speaker with green waves / faded speaker
+    }
+
+    /** Adds our status icon at the end of the name tag and keeps whatever other add-ons (ranks, roles) put before it. */
     private UpdateNameTag(player: Player, st: PlayerState) {
-        const tag = `${player.name} ${DogskinMic.TagGlyph(st)}`;
-        if (this._tags.get(player.id) === tag && player.nameTag === tag) return;
-        player.nameTag = tag;
+        const current = player.nameTag ?? "";
+        const glyph = DogskinMic.TagGlyph(st);
+        if (this._tags.get(player.id) === current && current.endsWith(glyph)) return;
+        let base = current.replace(OUR_TAG_GLYPHS, "").trimEnd();
+        if (base === "") base = player.name;
+        const tag = `${base} ${glyph}`;
+        if (tag !== current) player.nameTag = tag;
         this._tags.set(player.id, tag);
     }
 
     private UpdateHud(viewer: Player, st: PlayerState, players: Player[], states: Map<string, PlayerState>) {
+        // Texture name in textures/ui/dogskin/: [mic mode][speaker] or a single icon.
         let status: string;
         if (st.entityId === undefined) status = "offline";
-        else if (st.muted) status = "mic_muted";
-        else if (st.talking) status = st.channel === "group" ? "talk_group" : st.channel === "world" ? "talk_world" : "mic_talk";
-        else status = "mic_idle";
+        else if (st.deafened) status = "deaf";
+        else if (st.muted) status = "muted";
+        else {
+            const mode = st.channel === "group" ? "group" : st.channel === "world" ? "world" : "on";
+            status = `${mode}_${st.talking ? "talk" : "idle"}`;
+        }
 
         const lines: string[] = [];
+        // You first, while you talk (so you can see your own voice going out), then everyone you can hear.
+        if (st.entityId !== undefined && st.talking && !st.deafened) {
+            const icon = st.channel === "group" ? `§b${G.group}` : st.channel === "world" ? `§a${G.world}` : `§a${G.talk}`;
+            lines.push(`${icon} §e${viewer.name}`);
+        }
         if (st.entityId !== undefined) {
             for (const s of players) {
                 if (s.id === viewer.id || lines.length >= 8) continue;
@@ -502,7 +543,7 @@ export class DogskinMic {
                     const a = s.location, b = viewer.location;
                     const dist = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
                     if (dist <= Math.max(DogskinMic.HearRange(s), DogskinMic.HearRange(viewer)))
-                        lines.push(`§f${G.talk} ${s.name}`);
+                        lines.push(`§a${G.talk} §f${s.name}`);
                 }
             }
         }
@@ -510,7 +551,8 @@ export class DogskinMic {
         const text = `${lines.join("\n")}|${status}`;
         const last = this._hud.get(viewer.id);
         const now = Date.now();
-        if (last && last.text === text && now - last.at < 10_000) return;
+        // Only re-send when something changed (plus a slow refresh), so titles from other add-ons are left alone.
+        if (last && last.text === text && now - last.at < 50_000) return;
         viewer.onScreenDisplay.setTitle(HUD_PREFIX + lines.join("\n"), {
             subtitle: HUD_PREFIX + status,
             fadeInDuration: 0,

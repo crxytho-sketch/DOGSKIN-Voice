@@ -259,8 +259,8 @@ const me = /Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)?"ios":/Mac
 const plats = [
   {id:"android", name:"Android", desc:"โหลด .apk แล้วกดติดตั้ง ถ้าเครื่องเตือนให้กดอนุญาตจากแหล่งนี้", file:"DOGSKIN-Voice-Android.apk", btn:"โหลด APK"},
   {id:"win", name:"Windows", desc:"แตก zip ก่อน แล้วเปิด DOGSKIN Voice.exe ขึ้นจอฟ้าให้กด More info → Run anyway", file:"DOGSKIN-Voice-Windows-x64.zip", btn:"โหลด Windows"},
-  {id:"ios", name:"iPhone / iPad", desc:"ไฟล์ .ipa ลงผ่าน Sideloadly บนคอม", file:"DOGSKIN-Voice-iOS-unsigned.ipa", btn:"โหลด IPA"},
-  {id:"mac", name:"Mac", desc:"ชิป M1 ขึ้นไป ลากแอปใส่ Applications เปิดครั้งแรกคลิกขวา → Open", file:"DOGSKIN-Voice-macOS.dmg", btn:"โหลด Mac"},
+  {id:"ios", name:"iOS (iPhone / iPad)", desc:"ไฟล์ .ipa ลงผ่าน Sideloadly บนคอม", file:"DOGSKIN-Voice-iOS-unsigned.ipa", btn:"โหลด IPA"},
+  {id:"mac", name:"Mac", desc:"ชิป M1 ขึ้นไป ลากแอปใส่ Applications ถ้าเปิดไม่ได้: ตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → เปิดต่อไป (Open Anyway)", file:"DOGSKIN-Voice-macOS.dmg", btn:"โหลด Mac"},
   {id:"linux", name:"Linux", desc:"x64 แตกไฟล์แล้วรัน dogskin-voice", file:"DOGSKIN-Voice-Linux-x64.tar.gz", btn:"โหลด Linux"}
 ];
 plats.sort((a,b) => (b.id===me) - (a.id===me));
@@ -274,6 +274,29 @@ document.querySelectorAll(".cmd button").forEach(b => b.addEventListener("click"
   setTimeout(() => b.textContent = "คัดลอก", 1800);
 }));
 }
+</script>
+<script>
+// If there is no "Latest" release yet (only a nightly / pre-release), point the download buttons
+// at the newest release that actually has each file.
+(async () => {
+  const links = [...document.querySelectorAll('a[href*="/releases/latest/download/"]')];
+  if (!links.length) return;
+  const m = links[0].href.match(/github\.com\/([^/]+\/[^/]+)\/releases/);
+  if (!m) return;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${m[1]}/releases?per_page=20`, {headers: {Accept: "application/vnd.github+json"}});
+    if (!r.ok) return;
+    const found = {};
+    for (const rel of await r.json()) {
+      if (rel.draft) continue;
+      for (const a of rel.assets || []) if (!found[a.name]) found[a.name] = a.browser_download_url;
+    }
+    for (const a of links) {
+      const name = decodeURIComponent(a.href.split("/").pop());
+      if (found[name]) a.href = found[name];
+    }
+  } catch (e) { /* keep the /latest links */ }
+})();
 </script>
 </body>
 </html>

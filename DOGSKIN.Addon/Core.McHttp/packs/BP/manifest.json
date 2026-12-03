@@ -16,7 +16,7 @@
       20
     ],
     "uuid": "d719f519-c638-5df4-ab08-9cf7f14a0fce",
-    "version": [1, 8, 4]
+    "version": [1, 9, 1]
   },
   "modules": [
     {
@@ -55,7 +55,7 @@
     },
     {
       "uuid": "1800c382-92da-5b65-b6e4-caa1b6c72dee",
-      "version": [1, 8, 4]
+      "version": [1, 9, 1]
     }
   ]
 }

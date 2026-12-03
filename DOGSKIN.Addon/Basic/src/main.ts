@@ -14,6 +14,8 @@ import {EventType, PropertyType} from "./API/Data/Enums";
 import {DogskinAutoLink} from "./Systems/DogskinAutoLink";
 import {DogskinMic} from "./Systems/DogskinMic";
 import {DogskinSetup} from "./Systems/DogskinSetup";
+import {DogskinSound} from "./Systems/DogskinSound";
+import {DogskinVolume} from "./Systems/DogskinVolume";
 
 const cv = [
     "minecraft:stone",
@@ -30,6 +32,8 @@ new CommandManager(vc, bs, aes);
 new DogskinAutoLink(vc, bs);
 new DogskinMic(vc, bs);
 new DogskinSetup(vc);
+new DogskinSound(vc, bs);
+new DogskinVolume(vc, bs);
 
 system.beforeEvents.startup.subscribe(() => {
     system.run(() => {
@@ -136,20 +140,7 @@ function IntervalLogic() {
         vc.SendPacket(new McApiSetEntityPositionRequestPacket(entityId, new Vector3(location.x, location.y, location.z)));
         vc.SendPacket(new McApiSetEntityRotationRequestPacket(entityId, new Vector2(rotation.x, rotation.y)));
 
-        const caveEchoEnabled = world.getDynamicProperty("general:enableCaveEcho") as boolean;
-        const underwaterMuffleEnabled = world.getDynamicProperty("general:enableUnderwaterMuffle") as boolean;
-
-        if (caveEchoEnabled) {
-            vc.SendPacket(new McApiSetEntityPropertyRequestPacket(entityId, "ProximityEchoEffect:Factor", PropertyType.Float, GetCaveDensity(player)));
-        } else {
-            vc.SendPacket(new McApiSetEntityPropertyRequestPacket(entityId, "ProximityEchoEffect:Factor", PropertyType.Null, undefined));
-        }
-
-        if (underwaterMuffleEnabled) {
-            vc.SendPacket(new McApiSetEntityPropertyRequestPacket(entityId, "ProximityMuffleEffect:Factor", PropertyType.Float, IsUnderwater(player) ? 1.0 : 0));
-        } else {
-            vc.SendPacket(new McApiSetEntityPropertyRequestPacket(entityId, "ProximityMuffleEffect:Factor", PropertyType.Null, undefined));
-        }
+        // Cave echo / underwater muffle / room sound: see Systems/DogskinSound.ts (only sends changes).
     }
 }
 

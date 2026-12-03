@@ -156,7 +156,7 @@ if(srv){
 
   const ua = navigator.userAgent;
   const me = /Android/i.test(ua)?"android":/iPhone|iPad|iPod/i.test(ua)?"ios":/Mac/i.test(ua)?"mac":/Win/i.test(ua)?"win":"";
-  const files = [["android","Android","DOGSKIN-Voice-Android.apk"],["win","Windows","DOGSKIN-Voice-Windows-x64.zip"],["ios","iPhone","DOGSKIN-Voice-iOS-unsigned.ipa"],["mac","Mac","DOGSKIN-Voice-macOS.dmg"]];
+  const files = [["android","Android","DOGSKIN-Voice-Android.apk"],["win","Windows","DOGSKIN-Voice-Windows-x64.zip"],["ios","iOS (iPhone / iPad)","DOGSKIN-Voice-iOS-unsigned.ipa"],["mac","Mac","DOGSKIN-Voice-macOS.dmg"]];
   files.sort((a,b)=>(b[0]===me)-(a[0]===me));
   $("dls").innerHTML = files.map(([id,n,f])=>`<a class="${id===me?"me":""}" href="${dl(f)}">${n}</a>`).join("");
 
@@ -190,6 +190,29 @@ if(srv){
 }
 window.addEventListener("hashchange", ()=>location.reload());
 }
+</script>
+<script>
+// If there is no "Latest" release yet (only a nightly / pre-release), point the download buttons
+// at the newest release that actually has each file.
+(async () => {
+  const links = [...document.querySelectorAll('a[href*="/releases/latest/download/"]')];
+  if (!links.length) return;
+  const m = links[0].href.match(/github\.com\/([^/]+\/[^/]+)\/releases/);
+  if (!m) return;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${m[1]}/releases?per_page=20`, {headers: {Accept: "application/vnd.github+json"}});
+    if (!r.ok) return;
+    const found = {};
+    for (const rel of await r.json()) {
+      if (rel.draft) continue;
+      for (const a of rel.assets || []) if (!found[a.name]) found[a.name] = a.browser_download_url;
+    }
+    for (const a of links) {
+      const name = decodeURIComponent(a.href.split("/").pop());
+      if (found[name]) a.href = found[name];
+    }
+  } catch (e) { /* keep the /latest links */ }
+})();
 </script>
 </body>
 </html>

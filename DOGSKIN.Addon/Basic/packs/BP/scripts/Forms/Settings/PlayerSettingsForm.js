@@ -46,9 +46,11 @@ export class PlayerSettingsForm {
                 break;
             case 3:
                 this._vc.SendPacket(new McApiSetEntityDeafenRequestPacket(entityId, true));
+                selectedPlayer.setDynamicProperty("dogskin:adminDeafened", true); // DOGSKIN: show the deafened icon
                 break;
             case 4:
                 this._vc.SendPacket(new McApiSetEntityDeafenRequestPacket(entityId, false));
+                selectedPlayer.setDynamicProperty("dogskin:adminDeafened", false);
                 break;
             case 5:
                 await new PlayerSetPropertySettingsForm(this._vc).Show(player, entityId);

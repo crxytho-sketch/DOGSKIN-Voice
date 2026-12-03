@@ -59,8 +59,8 @@
     "type": "image",
     "anchor_from": "bottom_middle",
     "anchor_to": "bottom_middle",
-    "offset": [ 0, -24 ],
-    "size": [ 16, 16 ],
+    "offset": [ 0, -58 ],
+    "size": [ 32, 16 ],
     "layer": 20,
     "texture": "textures/ui/dogskin/offline",
     "bindings": [

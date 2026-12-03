@@ -23,7 +23,7 @@ export class CommandManager {
     private RegisterCommands(registry: CustomCommandRegistry) {
         registry.registerCommand(
             {
-                name: `${VoiceCraft.Namespace}:vcbind`,
+                name: "dogskin:vcbind",
                 description: "Link your DOGSKIN Voice app to your player / ผูกแอปเสียงกับตัวละคร",
                 permissionLevel: CommandPermissionLevel.Any,
                 mandatoryParameters: [
@@ -35,7 +35,7 @@ export class CommandManager {
 
         registry.registerCommand(
             {
-                name: `${VoiceCraft.Namespace}:vcsettings`,
+                name: "dogskin:vcsettings",
                 description: "Open DOGSKIN Voice settings / เปิดหน้าตั้งค่า DOGSKIN Voice",
                 permissionLevel: CommandPermissionLevel.GameDirectors
             },

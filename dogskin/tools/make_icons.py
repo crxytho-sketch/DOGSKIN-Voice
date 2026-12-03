@@ -151,43 +151,111 @@ def items():
     return dict(mic=mic, group_mic=group_mic, group_menu=menu, mic_off=mic_off, group_off=group_off)
 
 
-# glyph code points (U+F0xx) -> sprite names
+# ---------------------------------------------------------------- DOGSKIN art (dogskin/brand/icons, 32x32)
+BRAND = Path(__file__).resolve().parents[1] / "brand" / "icons"
+
+
+def art(name):
+    return Image.open(BRAND / f"{name}.png").convert("RGBA").resize((32, 32), Image.NEAREST)
+
+
+def red_x():
+    """The red cross from mic_muted.png, on its own."""
+    src = art("mic_muted")
+    out = Image.new("RGBA", src.size, (0, 0, 0, 0))
+    for x in range(src.width):
+        for y in range(src.height):
+            r, g, b, a = src.getpixel((x, y))
+            if a and r > g + 40 and r > b + 40:
+                out.putpixel((x, y), (r, g, b, a))
+    return out
+
+
+def dim(im, k=0.55):
+    out = im.copy()
+    px = out.load()
+    for x in range(out.width):
+        for y in range(out.height):
+            r, g, b, a = px[x, y]
+            grey = (r + g + b) // 3
+            px[x, y] = (int(r * k + grey * (1 - k)), int(g * k + grey * (1 - k)), int(b * k + grey * (1 - k)), a)
+    return out
+
+
+def ui_set():
+    up = lambda im: im.resize((32, 32), Image.NEAREST)
+    legacy = icons()
+    s = dict(
+        muted=art("mic_muted"), on=art("mic_on"), world=art("mic_world"), group=art("mic_group"),
+        hear_on=art("hear_on"), deaf=art("hear_off"), group_menu=art("group_menu"),
+        talk=art("speaker_talk"), idle=art("speaker_idle"), offline=up(legacy["offline"]),
+    )
+    g_off = dim(s["group"])
+    g_off.alpha_composite(red_x())
+    s["group_off"] = g_off
+    return s
+
+
+# glyph code points (U+F0xx) -> icon names (32px cells, 512x512 sheet)
 GLYPHS = {
-    0x05: "mic_idle",     # name tag: linked, silent
-    0x06: "spk",          # name tag / list: talking nearby
-    0x07: "offline",      # name tag: app not linked
-    0x08: "mic_muted",    # name tag: mic off
-    0x09: "spk_group",    # list: talking in group
-    0x0A: "spk_world",    # name tag / list: talking to the whole world
-    0x20: "item:mic",
-    0x21: "item:group_mic",
-    0x22: "item:group_menu",
+    0x05: "idle",       # name tag: linked, not talking
+    0x06: "talk",       # name tag / list: talking nearby
+    0x07: "offline",    # name tag: app not linked
+    0x08: "muted",      # name tag: mic off
+    0x09: "group",      # list: talking in group
+    0x0A: "world",      # list: talking to the whole world
+    0x0B: "deaf",       # name tag: deafened by an admin
+    0x20: "on",         # item name: mic
+    0x21: "group",      # item name: group mic
+    0x22: "group_menu", # item name: group settings
 }
 
-HUD = ["mic_talk", "mic_idle", "mic_muted", "offline", "talk_group", "talk_world"]
+
+def hud_textures(s):
+    """HUD icon above the hotbar: [mic mode][speaker], 64x32."""
+    out = {}
+    for mode in ("on", "world", "group"):
+        for talk in ("talk", "idle"):
+            im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+            im.alpha_composite(s[mode], (0, 0))
+            im.alpha_composite(s[talk], (32, 0))
+            out[f"{mode}_{talk}"] = im
+    for single in ("muted", "offline", "deaf"):
+        im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+        im.alpha_composite(s[single], (16, 0))
+        out[single] = im
+    return out
 
 
 def main(rp: Path):
-    ic, it = icons(), items()
-    sheet = Image.open(rp / "font/glyph_F0.png").convert("RGBA") if (rp / "font/glyph_F0.png").exists() \
-        else Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    s = ui_set()
+    old = rp / "font/glyph_F0.png"
+    sheet = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    if old.exists():
+        prev = Image.open(old).convert("RGBA")
+        if prev.size == (256, 256):
+            prev = prev.resize((512, 512), Image.NEAREST)
+        sheet.alpha_composite(prev.resize((512, 512), Image.NEAREST))
     for code, name in GLYPHS.items():
-        img = it[name[5:]] if name.startswith("item:") else ic[name]
         col, row = code % 16, code // 16
-        sheet.paste((0, 0, 0, 0), (col * 16, row * 16, col * 16 + 16, row * 16 + 16))
-        sheet.alpha_composite(img, (col * 16, row * 16))
-    sheet.save(rp / "font/glyph_F0.png")
+        sheet.paste((0, 0, 0, 0), (col * 32, row * 32, col * 32 + 32, row * 32 + 32))
+        sheet.alpha_composite(s[name], (col * 32, row * 32))
+    sheet.save(old)
 
-    (rp / "textures/ui/dogskin").mkdir(parents=True, exist_ok=True)
-    for name in HUD:
-        ic[name].resize((32, 32), Image.NEAREST).save(rp / f"textures/ui/dogskin/{name}.png")
+    ui = rp / "textures/ui/dogskin"
+    ui.mkdir(parents=True, exist_ok=True)
+    for f in ui.glob("*.png"):
+        f.unlink()
+    for name, im in hud_textures(s).items():
+        im.save(ui / f"{name}.png")
 
-    (rp / "textures/items").mkdir(parents=True, exist_ok=True)
-    it["mic"].save(rp / "textures/items/dogskin_mic_on.png")
-    it["mic_off"].save(rp / "textures/items/dogskin_mic_off.png")
-    it["group_mic"].save(rp / "textures/items/dogskin_mic_group.png")
-    it["group_off"].save(rp / "textures/items/dogskin_mic_group_off.png")
-    it["group_menu"].save(rp / "textures/items/dogskin_group_menu.png")
+    items_dir = rp / "textures/items"
+    items_dir.mkdir(parents=True, exist_ok=True)
+    s["on"].save(items_dir / "dogskin_mic_on.png")
+    s["muted"].save(items_dir / "dogskin_mic_off.png")
+    s["group"].save(items_dir / "dogskin_mic_group.png")
+    s["group_off"].save(items_dir / "dogskin_mic_group_off.png")
+    s["group_menu"].save(items_dir / "dogskin_group_menu.png")
 
     (rp / "textures/particle").mkdir(parents=True, exist_ok=True)
     ring = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -198,9 +266,11 @@ def main(rp: Path):
             ring.putpixel((x, y), (255, 255, 255, a))
     ring.save(rp / "textures/particle/dogskin_ring.png")
 
-    preview = Image.new("RGBA", (16 * 15 * 4, 16 * 4), (40, 34, 52, 255))
-    for i, img in enumerate(list(ic.values()) + list(it.values())):
-        preview.alpha_composite(img.resize((64, 64), Image.NEAREST), (i * 64, 0))
+    preview = Image.new("RGBA", (64 * 6 + 70, 32 * 6), (60, 60, 60, 255))
+    for k, (name, im) in enumerate(hud_textures(s).items()):
+        preview.alpha_composite(im, ((k % 6) * 70, (k // 6) * 40))
+    for k, name in enumerate(["on", "muted", "group", "group_off", "group_menu", "talk", "idle", "deaf"]):
+        preview.alpha_composite(s[name], (k * 40, 100))
     preview.save("/tmp/dogskin_icons_preview.png")
     print("icons written")
 
