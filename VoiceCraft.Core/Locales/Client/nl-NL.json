@@ -44,7 +44,9 @@
       "PlayPushToTalkCue": "Push-to-talk-geluiden afspelen",
       "MicrophoneTest": {
         "MicrophoneTest": "Microfoontest",
-        "Test": "Test"
+        "Test": "Test",
+        "HearYourself": "Hear yourself",
+        "HearYourselfHint": "Use headphones, speakers will cause feedback."
       },
       "Notification": {
         "Badge": "Invoerinstellingen"

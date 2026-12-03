@@ -150,6 +150,18 @@
                                 </ProgressBar.Styles>
                             </ProgressBar>
                         </Grid>
+
+                        <ToggleButton Margin="0,8,0,0"
+                                      HorizontalAlignment="Stretch"
+                                      Command="{Binding ToggleMonitorCommand}"
+                                      IsChecked="{Binding IsMonitoring}">
+                            <TextBlock Text="{locale:Localize Settings.Input.MicrophoneTest.HearYourself}" />
+                        </ToggleButton>
+                        <TextBlock Margin="0,4,0,0"
+                                   FontSize="12"
+                                   Opacity="0.7"
+                                   TextWrapping="Wrap"
+                                   Text="{locale:Localize Settings.Input.MicrophoneTest.HearYourselfHint}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

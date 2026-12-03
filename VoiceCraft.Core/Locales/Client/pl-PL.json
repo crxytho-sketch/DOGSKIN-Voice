@@ -44,7 +44,9 @@
       "PlayPushToTalkCue": "Odtwarzaj dźwięki Push To Talk",
       "MicrophoneTest": {
         "MicrophoneTest": "Test mikrofonu",
-        "Test": "Test"
+        "Test": "Test",
+        "HearYourself": "Hear yourself",
+        "HearYourselfHint": "Use headphones, speakers will cause feedback."
       },
       "Notification": {
         "Badge": "Ustawienia wejścia"

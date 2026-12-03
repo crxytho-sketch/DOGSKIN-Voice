@@ -44,7 +44,9 @@
       "PlayPushToTalkCue": "播放按住说话提示音",
       "MicrophoneTest": {
         "MicrophoneTest": "麦克风测试",
-        "Test": "测试"
+        "Test": "测试",
+        "HearYourself": "Hear yourself",
+        "HearYourselfHint": "Use headphones, speakers will cause feedback."
       },
       "Notification": {
         "Badge": "输入设置"

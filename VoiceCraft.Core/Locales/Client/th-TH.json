@@ -53,7 +53,9 @@
       "PlayPushToTalkCue": "เล่นเสียงเมื่อกดเพื่อพูด",
       "MicrophoneTest": {
         "MicrophoneTest": "ทดสอบไมค์",
-        "Test": "ทดสอบ"
+        "Test": "ทดสอบ",
+        "HearYourself": "ฟังเสียงตัวเอง",
+        "HearYourselfHint": "ใส่หูฟังก่อน ถ้าใช้ลำโพงเสียงจะหอน"
       },
       "Notification": {
         "Badge": "ตั้งค่าไมค์"

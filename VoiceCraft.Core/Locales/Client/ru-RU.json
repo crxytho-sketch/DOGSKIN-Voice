@@ -44,7 +44,9 @@
       "PlayPushToTalkCue": "Проигрывать звуки Push To Talk",
       "MicrophoneTest": {
         "MicrophoneTest": "Проверка микрофона",
-        "Test": "Тест"
+        "Test": "Тест",
+        "HearYourself": "Hear yourself",
+        "HearYourselfHint": "Use headphones, speakers will cause feedback."
       },
       "Notification": {
         "Badge": "Настройки ввода"
