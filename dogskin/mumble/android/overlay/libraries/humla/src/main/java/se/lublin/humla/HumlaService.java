@@ -417,12 +417,12 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
                                 IUser me = getSessionUser();
                                 boolean deaf = me != null && me.isSelfDeafened();
                                 setSelfMuteDeafState(muted || deaf, deaf);
-                            } catch (RuntimeException e) {
+                            } catch (Throwable e) {
                                 Log.w(TAG, "DOGSKIN mute: " + e);
                             }
                         }
                     });
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             Log.w(TAG, "DOGSKIN bridge not started: " + e);
         }
     }

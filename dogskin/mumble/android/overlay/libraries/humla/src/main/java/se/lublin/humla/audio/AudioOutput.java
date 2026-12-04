@@ -233,7 +233,23 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         if (sources.size() == 0)
             return false;
 
-        mMixer.mix(sources, buffer, bufferSize);
+        try {
+            mMixer.mix(sources, buffer, bufferSize);
+        } catch (Throwable t) {
+            // DOGSKIN: never let the 3D mixer take the app down - fall back to a plain mix in the middle
+            Log.e(TAG, "DOGSKIN mixer failed, plain mix", t);
+            float[] acc = new float[bufferSize];
+            for (AudioOutputSpeech.Result r : sources) {
+                float[] in = r.getSamples();
+                int n = Math.min(bufferSize, Math.min(in.length, r.getNumSamples()));
+                for (int i = 0; i < n; i++) acc[i] += in[i];
+            }
+            for (int i = 0; i < bufferSize; i++) {
+                short v = (short) (Math.max(-1f, Math.min(1f, acc[i])) * Short.MAX_VALUE);
+                buffer[2 * i] = v;
+                buffer[2 * i + 1] = v;
+            }
+        }
         return true;
     }
 
@@ -245,7 +261,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             mAudioManager.requestAudioFocus(mFocusListener, mAudioStream,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
             mDucking = true;
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             Log.w(TAG, "audio focus: " + e);
         }
     }
@@ -256,7 +272,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         mDucking = false;
         try {
             mAudioManager.abandonAudioFocus(mFocusListener);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             Log.w(TAG, "audio focus: " + e);
         }
     }

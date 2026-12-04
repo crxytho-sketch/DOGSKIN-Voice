@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.0.0"
-VERSION_CODE = 20000
+VERSION_NAME = "2.0.1"
+VERSION_CODE = 20001
 
 
 def patch(path: Path, pairs, count=1):
@@ -90,6 +90,12 @@ def main(root: Path):
         ("        applyTheme(preferences);\n        preferences.registerOnSharedPreferenceChangeListener(this);",
          "        applyTheme(preferences);\n        preferences.registerOnSharedPreferenceChangeListener(this);\n"
          "        se.lublin.mumla.DogskinPrefs.init(this);"),
+    ])
+
+    # 6b. show the details of a crash on the next start
+    patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
+        ("        setContentView(R.layout.activity_main);\n",
+         "        setContentView(R.layout.activity_main);\n        se.lublin.mumla.DogskinPrefs.showLastCrash(this);\n"),
     ])
 
     # 7. DOGSKIN settings at the top of the audio screen

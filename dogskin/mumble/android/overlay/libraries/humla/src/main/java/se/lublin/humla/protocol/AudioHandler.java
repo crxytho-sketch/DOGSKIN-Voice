@@ -458,7 +458,11 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
     @Override
     public void onAudioInputReceived(short[] frame, int frameSize) {
-        dogskinFilter(frame, frameSize);
+        try {
+            dogskinFilter(frame, frameSize);
+        } catch (Throwable t) {
+            Log.w(TAG, "DOGSKIN filter: " + t);
+        }
         boolean talking = mInputMode.shouldTransmit(frame, frameSize);
         talking &= !mMuted;
         DogskinBridge.setTalking(talking);
