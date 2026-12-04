@@ -81,6 +81,10 @@ jobs:
           cd mumla
           chmod +x gradlew
           (cd libraries/humla/libs/humla-spongycastle && ../../gradlew --no-daemon -q jar)
+          # Build the voice codecs (opus, speex, celt) first: on a clean machine Gradle would otherwise pack the
+          # APK before ndk-build has made them, and the app crashes with "libjnicelt7.so not found".
+          "$ANDROID_HOME/ndk/$NDK_VERSION/ndk-build" -C libraries/humla/src/main/jni -j"$(nproc)"
+          ls -la libraries/humla/src/main/libs/*/
           mkdir -p ../out
           if [ "${DS_SIGNED:-}" = "1" ]; then
             ./gradlew --no-daemon assembleFossRelease
@@ -89,6 +93,10 @@ jobs:
             ./gradlew --no-daemon assembleFossDebug
             apk=$(ls app/build/outputs/apk/foss/debug/*.apk | head -n1)
           fi
+          for lib in libjniopus.so libjnispeex.so libjnicelt7.so libjnicelt11.so; do
+            unzip -l "$apk" | grep -q "lib/arm64-v8a/$lib" || { echo "::error::$lib missing from the APK"; exit 1; }
+          done
+          unzip -l "$apk" | grep "\.so$"
           cp "$apk" ../out/DOGSKIN-Voice-Mumble-Android.apk
       - uses: actions/upload-artifact@v6
         with: { name: "android", path: "out/DOGSKIN-Voice-Mumble-Android.apk" }
@@ -192,7 +200,11 @@ jobs:
       - name: Package
         run: |
           mkdir -p out
-          (cd DOGSKIN.Addon/Mumble/packs && zip -qr ../../../out/DOGSKIN-Voice-Mumble.mcaddon BP RP -x "*.tsbuildinfo")
+          mkdir -p mc/DOGSKIN_Mumble_BP mc/DOGSKIN_Mumble_RP mc/DOGSKIN_Mumble_Link_BP
+          cp -r DOGSKIN.Addon/Mumble/packs/BP/. mc/DOGSKIN_Mumble_BP/
+          cp -r DOGSKIN.Addon/Mumble/packs/RP/. mc/DOGSKIN_Mumble_RP/
+          cp -r DOGSKIN.Addon/MumbleLink/packs/BP/. mc/DOGSKIN_Mumble_Link_BP/
+          (cd mc && zip -qr ../out/DOGSKIN-Voice-Mumble.mcaddon . -x "*.tsbuildinfo" "*.d.ts")
           (cd dogskin/mumble && zip -q ../../out/DOGSKIN-Voice-Mumble-Server.zip dogskin_bridge.py install-mumble.sh)
           ls -la out
       - uses: actions/upload-artifact@v6
