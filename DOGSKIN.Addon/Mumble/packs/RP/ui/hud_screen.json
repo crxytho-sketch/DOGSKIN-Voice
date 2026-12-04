@@ -59,9 +59,10 @@
     "type": "image",
     "anchor_from": "bottom_middle",
     "anchor_to": "bottom_middle",
-    // small, centred above the hotbar and above where the item name pops up (hearts / hunger / armour too)
-    "offset": [ 0, -80 ],
-    "size": [ 24, 12 ],
+    // small, centred, just above where the item name pops up in creative; in survival it sits in the gap
+    // between the hearts and the hunger bar, below the item name
+    "offset": [ 0, -44 ],
+    "size": [ 20, 10 ],
     "layer": 20,
     "texture": "textures/ui/dogskin/offline",
     "bindings": [

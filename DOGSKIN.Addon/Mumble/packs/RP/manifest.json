@@ -16,14 +16,14 @@
       20
     ],
     "uuid": "5c40a251-64d4-5491-bb8c-3a6bd898921f",
-    "version": [2, 1, 0]
+    "version": [2, 1, 1]
   },
   "modules": [
     {
       "description": "pack.description",
       "type": "resources",
       "uuid": "7755884f-35b8-5b2a-a1a7-2ec1d4319b89",
-      "version": [2, 1, 0]
+      "version": [2, 1, 1]
     }
   ]
 }
