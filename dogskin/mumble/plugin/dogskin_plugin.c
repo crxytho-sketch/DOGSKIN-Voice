@@ -82,7 +82,7 @@ static double now_s(void) {
 #endif
 
 #define DS_VERSION_MAJOR 2
-#define DS_VERSION_MINOR 1
+#define DS_VERSION_MINOR 2
 #define DS_VERSION_PATCH 0
 
 #define MAX_USERS 256   /* Mumble sessions we keep a name for (by user id) */
@@ -90,7 +90,7 @@ static double now_s(void) {
 #define MAX_VOL 160
 #define NAME_LEN 64
 #define POLL_MS 120
-#define ECHO_MAX 14400 /* 0.3 s at 48 kHz */
+#define ECHO_MAX 28800 /* 0.6 s at 48 kHz */
 #define ITD_MAX 64      /* history for the far-ear delay, > 0.7 ms at 48 kHz */
 
 #define MODE_OFF 0
@@ -172,6 +172,10 @@ static void lower_copy(char *dst, const char *src, size_t n) {
 	while (k > 0 && dst[k - 1] == ' ') k--;
 	dst[k] = 0;
 }
+
+/* written by the audio thread, read by the poll thread for the status lines in Mumble's log */
+static volatile long g_cntDone   = 0; /* voice frames mixed in 3D by this plugin */
+static volatile long g_cntBypass = 0; /* voice frames left to Mumble (bridge not ready) */
 
 static void log_msg(const char *msg) {
 	if (api.log)
@@ -520,11 +524,40 @@ static DWORD WINAPI poll_thread(LPVOID arg) {
 static void *poll_thread(void *arg) {
 #endif
 	char lastStatus[160] = "";
+	int loops = 0, lastAudio = 0, lastFx = 1, lastEnv = -1;
+	long seenDone = 0, seenBypass = 0;
 	(void) arg;
 	while (g_run) {
 		double t0 = now_s();
 		int wait;
 		poll_once();
+		if (++loops % 25 == 0) { /* every ~3 s: tell the player whether 3D sound really runs */
+			long d = g_cntDone - seenDone, b = g_cntBypass - seenBypass;
+			int audio = d > 0 ? 1 : (b > 0 ? 2 : lastAudio);
+			int fx, env;
+			seenDone   = g_cntDone;
+			seenBypass = g_cntBypass;
+			LOCK(g_lock);
+			fx  = S.fx;
+			env = !S.valid ? -1 : (S.e[2] > 0.5f ? 2 : (S.e[0] > 0.01f ? 1 : 0));
+			UNLOCK(g_lock);
+			if (audio != lastAudio) {
+				lastAudio = audio;
+				log_msg(audio == 1 ? "DOGSKIN: ✔ เสียง 3D ทำงานแล้ว (เสียงคนอื่นผ่านปลั๊กอิน)"
+								   : "DOGSKIN: ✖ ได้ยินเสียงคนอื่นแบบธรรมดา ไม่มี 3D เพราะปลั๊กอินยังเชื่อม Bridge ไม่ได้ "
+									 "(เข้าเกมหรือยัง? ชื่อ Mumble ตรงกับชื่อ Xbox ไหม?)");
+			}
+			if (fx != lastFx) {
+				lastFx = fx;
+				log_msg(fx ? "DOGSKIN: เปิดเสียง 3D และเสียงก้องแล้ว"
+						   : "DOGSKIN: แอดมินปิดเสียง 3D และเสียงก้องไว้ (พิมพ์ /dogskin:fx on ในเกมเพื่อเปิด)");
+			}
+			if (env != lastEnv && env >= 0) {
+				log_msg(env == 2 ? "DOGSKIN: อยู่ใต้น้ำ เสียงจะอู้อี้"
+						: env == 1 ? "DOGSKIN: อยู่ในอาคาร / ถ้ำ เสียงจะก้อง" : "DOGSKIN: อยู่ที่โล่ง เสียงปกติ");
+			}
+			if (env >= 0) lastEnv = env;
+		}
 		LOCK(g_lock);
 		if (strcmp(lastStatus, S.status)) {
 			snprintf(lastStatus, sizeof(lastStatus), "%s", S.status);
@@ -652,7 +685,12 @@ mumble_error_t mumble_init(mumble_plugin_id_t pluginID) {
 			&& api.isConnectionSynchronized(ownID, conn, &sync) == MUMBLE_STATUS_OK && sync)
 			mumble_onServerSynchronized(conn);
 	}
-	log_msg("DOGSKIN Voice plugin พร้อมแล้ว (ชื่อ Mumble ต้องตรงกับชื่อ Xbox)");
+	{
+		char msg[160];
+		snprintf(msg, sizeof(msg), "DOGSKIN Voice plugin %d.%d.%d พร้อมแล้ว (ชื่อ Mumble ต้องตรงกับชื่อ Xbox)", DS_VERSION_MAJOR,
+				 DS_VERSION_MINOR, DS_VERSION_PATCH);
+		log_msg(msg);
+	}
 	return MUMBLE_STATUS_OK;
 }
 
@@ -815,7 +853,7 @@ typedef struct {
 	/* smoothed values and filter state */
 	int started;
 	float gL, gR, shL, shR, itdL, itdR, dull, muf;
-	float lpMuffle, lpL, lpR, lpDull;
+	float lpMuffle, lpMuffle2, lpL, lpR, lpDull, lpEcho;
 	float hist[ITD_MAX];
 	int histPos;
 	float *echo;
@@ -826,6 +864,7 @@ static Voice g_voices[MAX_USERS];
 static unsigned long g_mixNo = 1;
 static int g_anyFresh  = 0;
 static int g_bridgeOk  = 0; /* audio thread's copy of "bridge data is fresh" */
+static mumble_userid_t g_localId = (mumble_userid_t) -1; /* audio thread's copy of our own user id */
 static float *g_mix    = NULL;
 static uint32_t g_mixSize = 0;
 
@@ -951,9 +990,18 @@ bool mumble_onAudioSourceFetched(float *pcm, uint32_t sampleCount, uint16_t chan
 	if (!isSpeech || !pcm || !sampleCount || !channelCount) return false;
 
 	haveLock = TRYLOCK(g_lock);
-	if (haveLock) g_bridgeOk = S.valid && now_s() - S.validAt <= 3.0;
+	if (haveLock) {
+		g_bridgeOk = S.valid && now_s() - S.validAt <= 3.0;
+		g_localId  = S.connected ? S.localId : (mumble_userid_t) -1;
+	}
+	if (userID == g_localId) {
+		/* our own voice (Mumble's loopback test): play it as it is */
+		if (haveLock) UNLOCK(g_lock);
+		return false;
+	}
 	if (!g_bridgeOk) {
 		/* bridge not reachable: leave Mumble alone so people can still talk */
+		g_cntBypass++;
 		if (haveLock) UNLOCK(g_lock);
 		return false;
 	}
@@ -986,6 +1034,7 @@ bool mumble_onAudioSourceFetched(float *pcm, uint32_t sampleCount, uint16_t chan
 	}
 	v->fresh    = 1;
 	v->lastSeen = g_mixNo;
+	g_cntDone++;
 	g_anyFresh  = 1;
 	memset(pcm, 0, sizeof(float) * sampleCount * channelCount);
 	return true;
@@ -1008,7 +1057,8 @@ static float hist_read(const Voice *v, float delay) {
 static void mix_voice(Voice *v, float *mix, uint32_t frames, float sr) {
 	const float kGain  = 1.0f - expf(-1.0f / (0.035f * sr)); /* ~35 ms glide for volume / pan */
 	const float kSlow  = 1.0f - expf(-1.0f / (0.08f * sr));  /* ~80 ms for delays and filters */
-	const float aMuf   = 1.0f - expf(-2.0f * 3.14159265f * 700.0f / sr);
+	const float aMuf   = 1.0f - expf(-2.0f * 3.14159265f * 450.0f / sr);
+	const float aEcho  = 1.0f - expf(-2.0f * 3.14159265f * 2500.0f / sr); /* walls swallow the highs */
 	const float aShad  = 1.0f - expf(-2.0f * 3.14159265f * 1600.0f / sr);
 	const float aDull  = 1.0f - expf(-2.0f * 3.14159265f * 3500.0f / sr);
 	int delay          = (int) (v->tDelay * sr);
@@ -1020,7 +1070,7 @@ static void mix_voice(Voice *v, float *mix, uint32_t frames, float sr) {
 		v->shL = v->tShL; v->shR = v->tShR;
 		v->itdL = v->tItdL; v->itdR = v->tItdR;
 		v->dull = v->tDull; v->muf = v->tMuffle;
-		v->lpMuffle = v->lpL = v->lpR = v->lpDull = 0.0f;
+		v->lpMuffle = v->lpMuffle2 = v->lpL = v->lpR = v->lpDull = v->lpEcho = 0.0f;
 		memset(v->hist, 0, sizeof(v->hist));
 		v->histPos = 0;
 		v->echoOn  = 0;
@@ -1051,19 +1101,29 @@ static void mix_voice(Voice *v, float *mix, uint32_t frames, float sr) {
 
 		if (v->muf > 0.005f) { /* under water / behind blocks */
 			v->lpMuffle += aMuf * (x - v->lpMuffle);
-			x += v->muf * (v->lpMuffle - x);
+			v->lpMuffle2 += aMuf * (v->lpMuffle - v->lpMuffle2);
+			x += v->muf * (v->lpMuffle2 - x);
+			x *= 1.0f - 0.3f * v->muf;
 		}
 		if (v->dull > 0.005f) { /* from behind: a little less bright */
 			v->lpDull += aDull * (x - v->lpDull);
 			x += v->dull * (v->lpDull - x);
 		}
-		if (v->echoOn) { /* big room / cave */
-			int rd = v->echoPos - delay;
+		if (v->echoOn) { /* room / hall / cave: three reflections, fed back through a low-pass */
+			int d2 = delay * 137 / 100, d3 = delay * 183 / 100, r1, r2, r3;
 			float wet;
-			if (rd < 0) rd += ECHO_MAX;
-			wet                 = v->echo[rd];
-			v->echo[v->echoPos] = flush(x + v->tEcho * 0.45f * wet);
-			x += v->tEcho * wet;
+			if (d2 >= ECHO_MAX) d2 = ECHO_MAX - 1;
+			if (d3 >= ECHO_MAX) d3 = ECHO_MAX - 1;
+			r1 = v->echoPos - delay;
+			r2 = v->echoPos - d2;
+			r3 = v->echoPos - d3;
+			if (r1 < 0) r1 += ECHO_MAX;
+			if (r2 < 0) r2 += ECHO_MAX;
+			if (r3 < 0) r3 += ECHO_MAX;
+			wet = 0.6f * v->echo[r1] + 0.45f * v->echo[r2] + 0.35f * v->echo[r3];
+			v->lpEcho += aEcho * (wet - v->lpEcho);
+			v->echo[v->echoPos] = flush(x + v->tEcho * 0.5f * v->lpEcho);
+			x += v->tEcho * 0.9f * v->lpEcho;
 			if (++v->echoPos >= ECHO_MAX) v->echoPos = 0;
 		}
 
@@ -1080,7 +1140,9 @@ static void mix_voice(Voice *v, float *mix, uint32_t frames, float sr) {
 		mix[2 * i] += l * v->gL;
 		mix[2 * i + 1] += r * v->gR;
 	}
-	v->lpMuffle = flush(v->lpMuffle);
+	v->lpMuffle  = flush(v->lpMuffle);
+	v->lpMuffle2 = flush(v->lpMuffle2);
+	v->lpEcho    = flush(v->lpEcho);
 	v->lpDull   = flush(v->lpDull);
 	v->lpL      = flush(v->lpL);
 	v->lpR      = flush(v->lpR);

@@ -1,6 +1,8 @@
 // DOGSKIN voice groups.
-//  - Only operators can create groups (group menu item or /dogskin:groups).
-//  - The creator is the leader. Leaders (and operators) can add anyone, kick anyone, delete the group.
+//  - Only operators (admins) create and manage groups (group menu item, group mic, or /dogskin:groups):
+//    add anyone, kick anyone, pick the leader, delete the group.
+//  - Admins always carry a group mic. Everyone else gets one when an admin adds them to a group and loses it
+//    when they are kicked / leave / the group is deleted (see DogskinMic.MaintainItems).
 //  - Members talk to the group with the group mic item; the group hears them anywhere in the world.
 //  - A player is in at most one group. Up to 8 groups (one voice-server bitmask bit each).
 import { world } from "@minecraft/server";
@@ -45,8 +47,8 @@ export class DogskinGroups {
     Of(playerId) {
         return this.All().find(g => g.members.includes(playerId));
     }
-    CanManage(player, group) {
-        return group.leader === player.id || IsOperator(player);
+    CanManage(player, _group) {
+        return IsOperator(player);
     }
     Create(leader, name) {
         const used = new Set(this.All().map(g => g.id));

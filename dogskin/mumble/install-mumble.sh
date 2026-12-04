@@ -20,6 +20,7 @@ BPORT="${BRIDGE_PORT:-9060}"
 BASE=/opt/dogskin
 BRIDGE_DIR="$BASE/bridge"
 KEYFILE="$BASE/bridge-key.txt"
+ADMINFILE="$BASE/voice-admins.txt"
 SUPWFILE="$BASE/mumble-superuser-password.txt"
 BRIDGE_SERVICE=dogskin-bridge
 
@@ -62,7 +63,7 @@ setini port "$MPORT"
 setini users 100
 # The root channel name tells the DOGSKIN apps / plugin where the bridge is: "DOGSKIN @ host:port"
 setini registerName "DOGSKIN @ $PUBLIC_HOST:$BPORT"
-setini welcometext '"<b>DOGSKIN Voice</b><br/>ชื่อในนี้ต้องตรงกับชื่อ Xbox แล้วเข้าเกมได้เลย"'
+setini welcometext '"<b>DOGSKIN Voice</b><br/>ชื่อในนี้ต้องตรงกับชื่อ Xbox แล้วเข้าเกม จะได้ยินเสียงเมื่ออยู่ในเกมแล้วเท่านั้น"'
 setini opusthreshold 0
 setini bandwidth 96000
 setini allowping true
@@ -104,6 +105,13 @@ install -m 644 "$TMP" "$BRIDGE_DIR/dogskin_bridge.py"
 if [ ! -s "$KEYFILE" ]; then
   od -An -N12 -tx1 /dev/urandom | tr -d ' \n' > "$KEYFILE"
 fi
+if [ ! -f "$ADMINFILE" ]; then
+  cat > "$ADMINFILE" <<'ADM'
+# ชื่อ Xbox ของแอดมินที่ฟังเสียงทุกคนได้จากห้องเสียง โดยไม่ต้องเข้าเกม (บรรทัดละชื่อ)
+# คนอื่นที่ยังไม่เข้าเกม หรือใส่ชื่อในแอปไม่ตรงกับชื่อ Xbox จะไม่ได้ยินใครเลย
+# แก้ไฟล์นี้แล้วมีผลเองภายใน 1 วินาที ไม่ต้องรีสตาร์ท
+ADM
+fi
 chown -R dogskin:dogskin "$BASE"
 chmod 600 "$KEYFILE" "$SUPWFILE" 2>/dev/null || true
 KEY=$(cat "$KEYFILE")
@@ -118,6 +126,7 @@ Wants=network-online.target
 User=dogskin
 Environment=DOGSKIN_BRIDGE_PORT=$BPORT
 Environment=DOGSKIN_BRIDGE_KEYFILE=$KEYFILE
+Environment=DOGSKIN_VOICE_ADMINS=$ADMINFILE
 ExecStart=/usr/bin/python3 $BRIDGE_DIR/dogskin_bridge.py
 Restart=always
 RestartSec=3
@@ -213,6 +222,7 @@ cat <<EOF
        https://$OWNER.github.io/$NAME/admin.html#voice=$IP:$MPORT
 
   รหัส SuperUser ของ Mumble (ไว้เตะ/แบนคน): cat $SUPWFILE
+  แอดมินที่ฟังได้ทุกคนโดยไม่เข้าเกม: nano $ADMINFILE (บรรทัดละชื่อ Xbox)
   ดูสถานะ  : systemctl status mumble-server $BRIDGE_SERVICE
   อัปเดต   : รันคำสั่งติดตั้งเดิมซ้ำ (รหัสเดิมยังอยู่)
   เปลี่ยนรหัสลับ: rm $KEYFILE แล้วรันติดตั้งซ้ำ + /dogskin:setup ใหม่

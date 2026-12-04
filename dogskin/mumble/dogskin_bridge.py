@@ -21,9 +21,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 PORT = int(os.environ.get("DOGSKIN_BRIDGE_PORT", "9060"))
 KEYFILE = os.environ.get("DOGSKIN_BRIDGE_KEYFILE", "/opt/dogskin/bridge-key.txt")
+# Xbox names (one per line) that may listen to everyone from Mumble without being in the game.
+ADMINFILE = os.environ.get("DOGSKIN_VOICE_ADMINS", "/opt/dogskin/voice-admins.txt")
 
 GAME_STALE = 5.0      # seconds without add-on data -> "game offline"
 CLIENT_STALE = 3.0    # seconds without polls -> client counted as gone
@@ -162,6 +164,9 @@ class State:
                 return "off\n"
             players = self.players
             lines = ["ok", "\t".join(["in"] + list(players.keys()))]
+            admins = voice_admins()
+            if admins:
+                lines.append("\t".join(["a"] + admins))
             for lname, o in players.items():
                 if o["m"] == MODE_NEAR:
                     lines.append("p\t%s\t%.2f\t%.2f\t%.2f" % (lname, o["p"][0], o["p"][1], o["p"][2]))
@@ -200,6 +205,32 @@ class State:
         with self.lock:
             for n in [n for n, c in self.clients.items() if now - c["at"] > 300]:
                 del self.clients[n]
+
+
+_admins = {"mtime": None, "names": []}
+
+
+def voice_admins():
+    """Names from ADMINFILE (re-read when the file changes), normalized like every other name."""
+    try:
+        mtime = os.path.getmtime(ADMINFILE)
+    except OSError:
+        _admins["mtime"], _admins["names"] = None, []
+        return []
+    if mtime != _admins["mtime"]:
+        names = []
+        try:
+            with open(ADMINFILE, encoding="utf-8") as f:
+                for line in f:
+                    line = line.split("#", 1)[0].strip()
+                    if line:
+                        n = norm(line)
+                        if n and n not in names:
+                            names.append(n)
+        except OSError:
+            pass
+        _admins["mtime"], _admins["names"] = mtime, names
+    return _admins["names"]
 
 
 STATE = State()

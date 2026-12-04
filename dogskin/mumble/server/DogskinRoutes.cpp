@@ -29,6 +29,7 @@ namespace {
 	struct Routes {
 		std::unordered_map< std::string, std::array< float, 3 > > positions; // nearby-mode players, Mumble coords
 		std::unordered_set< std::string > inGame;
+		std::unordered_set< std::string > admins; // may listen to everyone from Mumble without being in the game
 		std::unordered_map< std::string, std::unordered_set< std::string > > hears; // listener -> speakers
 	};
 
@@ -174,6 +175,9 @@ namespace {
 					if (kind == "in") {
 						while (std::getline(cols, name, '\t'))
 							r->inGame.insert(norm(name));
+					} else if (kind == "a") {
+						while (std::getline(cols, name, '\t'))
+							r->admins.insert(norm(name));
 					} else if (kind == "p" && std::getline(cols, first, '\t')) {
 						// "p<TAB>name<TAB>x<TAB>y<TAB>z" (Minecraft) -> Mumble: z flipped (left-handed, +z forward)
 						std::string x, y, z;
@@ -223,7 +227,7 @@ bool canHear(const QString &speaker, const QString &listener) {
 		return true; // no game data: plain Mumble
 	const std::string l = norm(listener);
 	if (!r->inGame.count(l))
-		return true; // listener is not in Minecraft (an admin on Mumble only): hears everyone
+		return r->admins.count(l) > 0; // not in Minecraft (or wrong name): hears nobody, unless listed as a voice admin
 	const std::string s = norm(speaker);
 	if (s == l)
 		return true;

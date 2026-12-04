@@ -2,7 +2,7 @@
   // DOGSKIN Voice HUD.
   // The behaviour pack sends titles that start with "dskn:".
   //   title    = who is talking (shown top-left, one name per line)
-  //   subtitle = your own mic state, the name of a texture in textures/ui/dogskin/
+  //   subtitle = your own mic state (small icon centred above the hotbar), the name of a texture in textures/ui/dogskin/
   // Titles with that prefix are hidden from the normal title area; all other titles work as usual.
   "namespace": "hud",
 
@@ -40,7 +40,7 @@
           "color": [ 1, 1, 1 ],
           "shadow": true,
           "localize": false,
-          "font_scale_factor": 1.0,
+          "font_scale_factor": 0.8,
           "size": [ "default", "default" ],
           "bindings": [
             { "binding_name": "#hud_title_text_string", "binding_type": "global" },
@@ -59,8 +59,9 @@
     "type": "image",
     "anchor_from": "bottom_middle",
     "anchor_to": "bottom_middle",
-    "offset": [ 0, -58 ],
-    "size": [ 32, 16 ],
+    // small, centred above the hotbar and above where the item name pops up (hearts / hunger / armour too)
+    "offset": [ 0, -80 ],
+    "size": [ 24, 12 ],
     "layer": 20,
     "texture": "textures/ui/dogskin/offline",
     "bindings": [

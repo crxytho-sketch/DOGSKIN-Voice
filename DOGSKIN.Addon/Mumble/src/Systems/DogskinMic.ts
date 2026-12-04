@@ -2,7 +2,7 @@
 //   Hold the mic (main hand or off hand)        -> your mic is ON. Put it away -> OFF. Nothing to press.
 //   Hold the group mic                           -> only your voice group hears you, anywhere in the world.
 //   Sneak + use the mic, or /mic                 -> range menu: presets 4-64, custom, whole world, ring colour
-//   Sneak + use the group mic                    -> your group (leaders: add / kick)
+//   Sneak + use the group mic                    -> your group (admins: add / kick / manage)
 //   Group menu item, /dogskin:groups (operators) -> create and manage voice groups
 // HUD: your mic state above the hotbar, who is talking at the top-left, a status icon after every name tag.
 // No sounds and no chat messages.
@@ -49,11 +49,15 @@ const RANGE_KEY = "dogskin:micRange"; // player: number, unset = server default
 const WORLD_KEY = "dogskin:micWorld"; // player: boolean, talk to the whole world
 const COLOR_KEY = "dogskin:ringColor";
 const RING_KEY = "dogskin:ringShow";
+const LIST_KEY = "dogskin:listMax"; // player: how many talking names the top-left list shows (0 = hide)
 const GOT_MIC_KEY = "dogskin:gotMic";
 const GOT_MENU_KEY = "dogskin:gotGroupMenu";
 const DEFAULT_RANGE = 30;
 const MAX_RANGE = 64;
 const PRESETS = [4, 8, 12, 15, 24, 32, 64];
+const LIST_DEFAULT = 4;
+const LIST_CHOICES = [0, 1, 2, 3, 4, 5, 6, 8, 10];
+const NAME_MAX = 20; // visible characters of a name in the talking list
 const HUD_PREFIX = "dskn:";
 const RING_PARTICLE = "dogskin:ring_dot";
 
@@ -170,6 +174,11 @@ export class DogskinMic {
         return COLORS[typeof i === "number" && COLORS[i] ? i : 0];
     }
 
+    private static ListMax(player: Player): number {
+        const v = player.getDynamicProperty(LIST_KEY);
+        return typeof v === "number" && v >= 0 ? Math.min(10, Math.floor(v)) : LIST_DEFAULT;
+    }
+
     private static RingEnabled(player: Player): boolean {
         return player.getDynamicProperty(RING_KEY) !== false;
     }
@@ -239,10 +248,37 @@ export class DogskinMic {
         return undefined;
     }
 
-    /** Group members get a group mic. */
+    /**
+     * The group mic belongs to admins, and to players an admin put in a group. Anyone else (kicked, left, group
+     * deleted) has it taken away.
+     */
     private MaintainItems(player: Player) {
-        if (this._groups.Of(player.id) && !DogskinMic.Has(player, MIC_GROUP, MIC_GROUP_OFF))
-            DogskinMic.Give(player, MIC_GROUP_OFF);
+        const allowed = IsOperator(player) || !!this._groups.Of(player.id);
+        if (allowed) {
+            if (!DogskinMic.Has(player, MIC_GROUP, MIC_GROUP_OFF)) DogskinMic.Give(player, MIC_GROUP_OFF);
+            return;
+        }
+        const inv = DogskinMic.Container(player);
+        if (inv) {
+            for (let i = 0; i < inv.size; i++) {
+                const id = inv.getItem(i)?.typeId;
+                if (id && GROUP_ITEMS.includes(id)) {
+                    try {
+                        inv.setItem(i, undefined);
+                    } catch {
+                        //Do Nothing
+                    }
+                }
+            }
+        }
+        try {
+            const eq = player.getComponent("minecraft:equippable") as EntityEquippableComponent | undefined;
+            const off = eq?.getEquipment(EquipmentSlot.Offhand)?.typeId;
+            if (off && GROUP_ITEMS.includes(off)) eq!.setEquipment(EquipmentSlot.Offhand, undefined);
+        } catch {
+            //Do Nothing
+        }
+        if (DogskinMic.GroupOn(player)) player.setDynamicProperty(GROUP_ON_KEY, false);
     }
 
     /**
@@ -335,6 +371,7 @@ export class DogskinMic {
             .button("§eใส่จำนวนบล็อกเอง (1-64)")
             .button(`สีวงกลม: ${color.code}${color.name}`)
             .button(`แสดงวงกลมตอนถือไมค์: ${DogskinMic.RingEnabled(player) ? "§aเปิด" : "§cปิด"}`)
+            .button(`ชื่อคนพูดมุมซ้ายบน: ${DogskinMic.ListText(DogskinMic.ListMax(player))}`)
             .button("§7ค่าเริ่มต้นของเซิร์ฟ");
 
         form.show(player).then(res => {
@@ -353,6 +390,8 @@ export class DogskinMic {
                     player.setDynamicProperty(RING_KEY, !DogskinMic.RingEnabled(player));
                     return this.ShowRangeMenu(player);
                 case 4:
+                    return this.ShowListMenu(player);
+                case 5:
                     player.setDynamicProperty(WORLD_KEY, false);
                     player.setDynamicProperty(RANGE_KEY, undefined);
                     this._showRingUntil.set(player.id, Date.now() + 6_000);
@@ -371,6 +410,25 @@ export class DogskinMic {
                 if (Number.isFinite(value) && value >= 1) this.SetRange(player, Math.min(MAX_RANGE, value));
             })
             .catch(() => undefined);
+    }
+
+    private static ListText(n: number): string {
+        return n === 0 ? "§cไม่แสดง" : `§e${n} คน`;
+    }
+
+    /** How many talking names the top-left list may show, so it never covers the screen. */
+    private ShowListMenu(player: Player) {
+        const cur = DogskinMic.ListMax(player);
+        const form = new ActionFormData()
+            .title("§l§cDOG§eSKIN§r §r- ชื่อคนพูด")
+            .body("ให้มุมซ้ายบนแสดงชื่อคนที่กำลังพูดได้มากสุดกี่คน\nเกินจากนี้จะขึ้นเป็น §7+จำนวนคน§r แทน");
+        for (const n of LIST_CHOICES) form.button(`${n === cur ? "§a» " : ""}${n === 0 ? "ไม่แสดงเลย" : `${n} คน`}`);
+        form.show(player).then(res => {
+            if (res.canceled || res.selection === undefined) return;
+            player.setDynamicProperty(LIST_KEY, LIST_CHOICES[res.selection]);
+            this._hud.delete(player.id); // redraw now
+            this.ShowRangeMenu(player);
+        }).catch(() => undefined);
     }
 
     private ShowColorMenu(player: Player) {
@@ -449,7 +507,7 @@ export class DogskinMic {
         }
 
         if (this._tick % 5 === 0) this.DrawRings(players, states); // every 10 game ticks
-        if (this._tick % 50 === 0) for (const p of players) this.MaintainItems(p); // every 5 seconds
+        if (full) for (const p of players) this.MaintainItems(p); // every second
     }
 
     private static LookedAtPlayer(player: Player): Player | undefined {
@@ -474,15 +532,31 @@ export class DogskinMic {
         } catch {
             //Do Nothing
         }
-        if (tag.replace(/§./g, "").trim() === "") return player.name;
-        return (tag.length > 48 ? tag.slice(0, 48) : tag) + "§r";
+        if (tag.replace(/§./g, "").trim() === "") tag = player.name;
+        // Keep colour codes, cut after NAME_MAX visible characters so long names do not run across the screen.
+        let out = "", visible = 0;
+        for (let i = 0; i < tag.length; i++) {
+            if (tag[i] === "§" && i + 1 < tag.length) {
+                out += tag[i] + tag[i + 1];
+                i++;
+                continue;
+            }
+            if (visible >= NAME_MAX) {
+                out += "…";
+                break;
+            }
+            out += tag[i];
+            visible++;
+        }
+        return out + "§r";
     }
 
     private static TagGlyph(st: PlayerState): string {
         if (!st.online) return G.offline;
         if (st.deafened) return G.deaf;
         if (st.muted) return G.muted;
-        return st.talking ? G.talk : G.idle; // speaker with green waves / faded speaker
+        // Talking in the group is private: people outside the group must not see you talk.
+        return st.talking && st.channel !== "group" ? G.talk : G.idle; // speaker with green waves / faded speaker
     }
 
     /** Adds our status icon at the end of the name tag and keeps whatever other add-ons (ranks, roles) put before it. */
@@ -508,29 +582,32 @@ export class DogskinMic {
             status = `${mode}_${st.talking ? "talk" : "idle"}`;
         }
 
-        const lines: string[] = [];
-        // You first, while you talk (so you can see your own voice going out), then everyone you can hear.
+        // Who is talking that this player can hear: you first while you talk, then the others.
+        // Only what you can really hear is listed: a group talk shows up only for that group.
+        const names: string[] = [];
         if (st.online && st.talking && !st.deafened) {
             const icon = st.channel === "group" ? `§b${G.group}` : st.channel === "world" ? `§a${G.world}` : `§a${G.talk}`;
-            lines.push(`${icon} §e${DogskinMic.DisplayName(viewer)}`);
+            names.push(`${icon} §e${DogskinMic.DisplayName(viewer)}`);
         }
-        if (st.online) {
+        if (st.online && !st.deafened) {
             for (const s of players) {
-                if (s.id === viewer.id || lines.length >= 8) continue;
+                if (s.id === viewer.id) continue;
                 const ss = states.get(s.id);
                 if (!ss || !ss.talking) continue;
-                if (ss.group && ss.groupId === st.groupId) {
-                    lines.push(`§b${G.group} §f${DogskinMic.DisplayName(s)}`);
-                } else if (ss.world) {
-                    lines.push(`§a${G.world} §f${DogskinMic.DisplayName(s)}`);
-                } else if (ss.proximity && s.dimension.id === viewer.dimension.id) {
+                if (ss.channel === "group") {
+                    if (st.groupId >= 0 && ss.groupId === st.groupId) names.push(`§b${G.group} §f${DogskinMic.DisplayName(s)}`);
+                } else if (ss.channel === "world") {
+                    names.push(`§a${G.world} §f${DogskinMic.DisplayName(s)}`);
+                } else if (ss.channel === "proximity" && s.dimension.id === viewer.dimension.id) {
                     const a = s.location, b = viewer.location;
                     const dist = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-                    if (dist <= Math.max(DogskinMic.HearRange(s), DogskinMic.HearRange(viewer)))
-                        lines.push(`§a${G.talk} §f${DogskinMic.DisplayName(s)}`);
+                    if (dist <= DogskinMic.HearRange(s) + 1) names.push(`§a${G.talk} §f${DogskinMic.DisplayName(s)}`);
                 }
             }
         }
+        const max = DogskinMic.ListMax(viewer);
+        const lines = names.length > max ? names.slice(0, max) : names;
+        if (max > 0 && names.length > max) lines.push(`§7+${names.length - max} คน`);
 
         const text = `${lines.join("\n")}|${status}`;
         const last = this._hud.get(viewer.id);

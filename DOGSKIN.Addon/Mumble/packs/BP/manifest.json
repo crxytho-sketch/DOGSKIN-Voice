@@ -17,32 +17,20 @@
       20
     ],
     "uuid": "87be8d74-894d-515e-98d6-9e871ecf0fff",
-    "version": [
-      2,
-      0,
-      2
-    ]
+    "version": [2, 1, 0]
   },
   "modules": [
     {
       "type": "data",
       "uuid": "8705445a-6196-56c1-aeb6-402ba0fd4353",
-      "version": [
-        2,
-        0,
-        2
-      ]
+      "version": [2, 1, 0]
     },
     {
       "type": "script",
       "language": "javascript",
       "uuid": "4b1907ea-cdc5-544d-923f-5b65d68a981b",
       "entry": "scripts/main.js",
-      "version": [
-        2,
-        0,
-        2
-      ]
+      "version": [2, 1, 0]
     }
   ],
   "dependencies": [
@@ -56,11 +44,7 @@
     },
     {
       "uuid": "5c40a251-64d4-5491-bb8c-3a6bd898921f",
-      "version": [
-        2,
-        0,
-        2
-      ]
+      "version": [2, 1, 0]
     }
   ]
 }
