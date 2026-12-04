@@ -912,13 +912,13 @@ static void compute_targets(Voice *v, mumble_userid_t id, float sr) {
 			float s     = side < 0.0f ? -side : side;
 			/* lean on a near-level sound less when it is far above / below you */
 			float flat = h / (d > 0.01f ? d : 0.01f);
-			float far  = 1.0f - 0.65f * s * flat;
+			float farEar = 1.0f - 0.65f * s * flat;
 			float shad = 0.7f * s * flat;
 			float itd  = 0.00066f * sr * s * flat;
 			if (side > 0.0f) { /* right side: the left ear is the far one */
-				v->tL = far;  v->tShL = shad; v->tItdL = itd;
+				v->tL = farEar; v->tShL = shad; v->tItdL = itd;
 			} else {
-				v->tR = far;  v->tShR = shad; v->tItdR = itd;
+				v->tR = farEar; v->tShR = shad; v->tItdR = itd;
 			}
 			v->tL *= back;
 			v->tR *= back;
