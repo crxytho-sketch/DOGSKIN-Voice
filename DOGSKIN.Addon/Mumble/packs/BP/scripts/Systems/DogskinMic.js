@@ -425,6 +425,22 @@ export class DogskinMic {
         }
         return undefined;
     }
+    /**
+     * The name shown in the who's-talking list: the name tag (so names set by other add-ons, like a rename item,
+     * show up) without our icons, or the gamertag when the name tag is empty.
+     */
+    static DisplayName(player) {
+        let tag = "";
+        try {
+            tag = (player.nameTag ?? "").replace(/[\uF005-\uF00B]/gu, "").replace(/\s*\n+\s*/g, " ").trim();
+        }
+        catch {
+            //Do Nothing
+        }
+        if (tag.replace(/§./g, "").trim() === "")
+            return player.name;
+        return (tag.length > 48 ? tag.slice(0, 48) : tag) + "§r";
+    }
     static TagGlyph(st) {
         if (!st.online)
             return G.offline;
@@ -465,7 +481,7 @@ export class DogskinMic {
         // You first, while you talk (so you can see your own voice going out), then everyone you can hear.
         if (st.online && st.talking && !st.deafened) {
             const icon = st.channel === "group" ? `§b${G.group}` : st.channel === "world" ? `§a${G.world}` : `§a${G.talk}`;
-            lines.push(`${icon} §e${viewer.name}`);
+            lines.push(`${icon} §e${DogskinMic.DisplayName(viewer)}`);
         }
         if (st.online) {
             for (const s of players) {
@@ -475,16 +491,16 @@ export class DogskinMic {
                 if (!ss || !ss.talking)
                     continue;
                 if (ss.group && ss.groupId === st.groupId) {
-                    lines.push(`§b${G.group} §f${s.name}`);
+                    lines.push(`§b${G.group} §f${DogskinMic.DisplayName(s)}`);
                 }
                 else if (ss.world) {
-                    lines.push(`§a${G.world} §f${s.name}`);
+                    lines.push(`§a${G.world} §f${DogskinMic.DisplayName(s)}`);
                 }
                 else if (ss.proximity && s.dimension.id === viewer.dimension.id) {
                     const a = s.location, b = viewer.location;
                     const dist = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
                     if (dist <= Math.max(DogskinMic.HearRange(s), DogskinMic.HearRange(viewer)))
-                        lines.push(`§a${G.talk} §f${s.name}`);
+                        lines.push(`§a${G.talk} §f${DogskinMic.DisplayName(s)}`);
                 }
             }
         }

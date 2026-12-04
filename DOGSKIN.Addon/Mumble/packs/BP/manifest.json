@@ -20,7 +20,7 @@
     "version": [
       2,
       0,
-      0
+      2
     ]
   },
   "modules": [
@@ -30,7 +30,7 @@
       "version": [
         2,
         0,
-        0
+        2
       ]
     },
     {
@@ -41,7 +41,7 @@
       "version": [
         2,
         0,
-        0
+        2
       ]
     }
   ],
@@ -55,15 +55,11 @@
       "version": "2.1.0"
     },
     {
-      "module_name": "@minecraft/server-net",
-      "version": "1.0.0-beta"
-    },
-    {
       "uuid": "5c40a251-64d4-5491-bb8c-3a6bd898921f",
       "version": [
         2,
         0,
-        0
+        2
       ]
     }
   ]
