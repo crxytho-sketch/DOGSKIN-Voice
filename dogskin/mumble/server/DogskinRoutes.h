@@ -8,6 +8,8 @@
 
 #include <QtCore/QString>
 
+#include <string>
+
 namespace Dogskin {
 
 /// May `listener` hear `speaker` right now? (true when the bridge is not available)
@@ -15,6 +17,17 @@ bool canHear(const QString &speaker, const QString &listener);
 
 /// The speaker's voice just reached the server (shows "talking" in the game for every app).
 void noteTalking(const QString &speaker);
+
+/// Minecraft position of a player talking nearby, in Mumble's coordinates (false if unknown / not nearby mode).
+/// Used to give voices from apps without the DOGSKIN plugin (Android, iPhone) a position for PC listeners.
+bool positionOf(const QString &speaker, float out[3]);
+
+/// Set while the server forwards a voice whose position it added itself (see positionOf).
+void setInjecting(bool on);
+
+/// Should the receiver get the position of this voice? (same plugin context, or a position the server added
+/// and the receiver runs the DOGSKIN plugin)
+bool sameContext(const std::string &senderContext, const std::string &receiverContext);
 
 } // namespace Dogskin
 

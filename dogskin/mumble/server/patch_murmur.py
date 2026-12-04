@@ -40,7 +40,20 @@ def main(root: Path):
     rate = "\tbuffer.clear();\n"
     if body.count(rate) != 1:
         sys.exit("patch_murmur: buffer.clear anchor not found")
-    body = body.replace(rate, "\tDogskin::noteTalking(u->qsName);\n\n" + rate)
+    body = body.replace(rate, "\tDogskin::noteTalking(u->qsName);\n\n"
+                        "\t// Voices from apps without the DOGSKIN plugin (Android, iPhone) get their Minecraft position here,\n"
+                        "\t// so PC listeners hear them from the right direction.\n"
+                        "\tbool dogskinInjected = false;\n"
+                        "\tif (!audioData.containsPositionalData\n"
+                        "\t\t&& audioData.targetOrContext == Mumble::Protocol::ReservedTargetIDs::REGULAR_SPEECH) {\n"
+                        "\t\tfloat dogskinPos[3];\n"
+                        "\t\tif (Dogskin::positionOf(u->qsName, dogskinPos)) {\n"
+                        "\t\t\taudioData.containsPositionalData = true;\n"
+                        "\t\t\taudioData.position                = { dogskinPos[0], dogskinPos[1], dogskinPos[2] };\n"
+                        "\t\t\tdogskinInjected                   = true;\n"
+                        "\t\t}\n"
+                        "\t}\n"
+                        "\tDogskin::setInjecting(dogskinInjected);\n\n" + rate)
 
     # 2. only within REGULAR_SPEECH (normal talking): skip listeners that may not hear this player
     rs = body.index("ReservedTargetIDs::REGULAR_SPEECH")
@@ -57,6 +70,16 @@ def main(root: Path):
     body = body[:rs] + speech + body[ws:]
     t = t[:start] + body + t[end:]
     server.write_text(t, encoding="utf-8")
+
+    # 3. a position the server added goes to listeners running the DOGSKIN plugin
+    arb = murmur / "AudioReceiverBuffer.cpp"
+    t = arb.read_text(encoding="utf-8")
+    old = "positionalDataAvailable && sender.ssContext == receiver.ssContext"
+    if t.count(old) != 1 or t.count('#include "AudioReceiverBuffer.h"\n') != 1:
+        sys.exit("patch_murmur: AudioReceiverBuffer anchor not found")
+    t = t.replace(old, "positionalDataAvailable && Dogskin::sameContext(sender.ssContext, receiver.ssContext)")
+    t = t.replace('#include "AudioReceiverBuffer.h"\n', '#include "AudioReceiverBuffer.h"\n#include "DogskinRoutes.h"\n')
+    arb.write_text(t, encoding="utf-8")
     print(f"patch_murmur: DOGSKIN routing added ({n1} listener loops, {n2} channel loops)")
 
 

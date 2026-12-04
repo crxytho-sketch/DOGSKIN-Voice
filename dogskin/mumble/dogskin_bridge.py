@@ -162,6 +162,9 @@ class State:
                 return "off\n"
             players = self.players
             lines = ["ok", "\t".join(["in"] + list(players.keys()))]
+            for lname, o in players.items():
+                if o["m"] == MODE_NEAR:
+                    lines.append("p\t%s\t%.2f\t%.2f\t%.2f" % (lname, o["p"][0], o["p"][1], o["p"][2]))
             for lname, me in players.items():
                 heard = []
                 mx, my, mz = me["p"]

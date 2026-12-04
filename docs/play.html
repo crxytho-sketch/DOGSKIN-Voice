@@ -128,6 +128,9 @@ input:focus{outline:none;border-color:var(--gold)}
         <li>กลับมาหน้านี้ กด <b>เข้าห้องเสียง</b> → เปิดด้วย Mumble</li>
         <li>อนุญาตไมค์ แล้วเข้าเกม</li>
       </ol>
+      <p class="warn"><b>กดแล้วแอปเด้ง?</b> เปิดแอป Mumble เอง → กด <b>+</b> (Add Server / Favourite) แล้วใส่:<br>
+        Address: <b id="iosHost">-</b> · Port: <b id="iosPort">-</b> · Username: <b id="iosUser">ชื่อ Xbox ของคุณ</b><br>
+        บันทึกแล้วกดเข้า ถ้าถามเรื่องใบรับรอง ให้กด Trust / ยอมรับ</p>
       <p class="warn">วงไมค์ ไมค์โลก ไมค์กลุ่ม และไมค์ปิดตามไอเทม ใช้ได้ตามปกติ (เซิร์ฟเป็นคนเลือกส่งเสียงให้) ที่ไม่มีบน iPhone คือเสียงค่อยๆ เบาลงตามระยะ และเสียงซ้าย-ขวา ใช้แอป Mumble ตัวอื่นอย่าง Mumblers ก็ได้</p>
     </div>
   </div>
@@ -188,8 +191,11 @@ if (!game || !voice) {
     const user = encodeURIComponent(gt) + (pw ? ":" + encodeURIComponent(pw) : "");
     return `mumble://${user}@${voice.host}:${voice.port}/?version=1.2.0&title=${encodeURIComponent(name)}`;
   };
+  $("iosHost").textContent = voice.host;
+  $("iosPort").textContent = String(voice.port);
   const refresh = () => {
     const gt = $("gt").value.trim();
+    $("iosUser").textContent = gt || "ชื่อ Xbox ของคุณ";
     $("s1").classList.toggle("done", gt.length >= 2);
     $("voiceBtn").href = gt ? voiceLink(gt) : "#";
   };

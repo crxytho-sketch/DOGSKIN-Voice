@@ -9,6 +9,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -26,6 +27,7 @@ namespace Dogskin {
 namespace {
 
 	struct Routes {
+		std::unordered_map< std::string, std::array< float, 3 > > positions; // nearby-mode players, Mumble coords
 		std::unordered_set< std::string > inGame;
 		std::unordered_map< std::string, std::unordered_set< std::string > > hears; // listener -> speakers
 	};
@@ -35,6 +37,7 @@ namespace {
 	std::mutex g_talkLock;
 	std::unordered_map< std::string, std::chrono::steady_clock::time_point > g_talk;
 	std::once_flag g_started;
+	thread_local bool t_injecting = false;
 
 	/// lower case, "%20" / "_" as spaces, no double spaces (same as the bridge and the apps)
 	std::string norm(const std::string &name) {
@@ -171,6 +174,13 @@ namespace {
 					if (kind == "in") {
 						while (std::getline(cols, name, '\t'))
 							r->inGame.insert(norm(name));
+					} else if (kind == "p" && std::getline(cols, first, '\t')) {
+						// "p<TAB>name<TAB>x<TAB>y<TAB>z" (Minecraft) -> Mumble: z flipped (left-handed, +z forward)
+						std::string x, y, z;
+						if (std::getline(cols, x, '\t') && std::getline(cols, y, '\t') && std::getline(cols, z, '\t')) {
+							r->positions[norm(first)] = { std::strtof(x.c_str(), nullptr), std::strtof(y.c_str(), nullptr),
+														  -std::strtof(z.c_str(), nullptr) };
+						}
 					} else if (kind == "h" && std::getline(cols, first, '\t')) {
 						auto &set = r->hears[norm(first)];
 						while (std::getline(cols, name, '\t'))
@@ -219,6 +229,39 @@ bool canHear(const QString &speaker, const QString &listener) {
 		return true;
 	const auto it = r->hears.find(l);
 	return it != r->hears.end() && it->second.count(s) > 0;
+}
+
+bool positionOf(const QString &speaker, float out[3]) {
+	startOnce();
+	std::shared_ptr< const Routes > r;
+	{
+		std::lock_guard< std::mutex > lock(g_routesLock);
+		r = g_routes;
+	}
+	if (!r)
+		return false;
+	const auto it = r->positions.find(norm(speaker));
+	if (it == r->positions.end())
+		return false;
+	out[0] = it->second[0];
+	out[1] = it->second[1];
+	out[2] = it->second[2];
+	return true;
+}
+
+void setInjecting(bool on) {
+	t_injecting = on;
+}
+
+bool sameContext(const std::string &senderContext, const std::string &receiverContext) {
+	if (senderContext == receiverContext)
+		return true;
+	if (!t_injecting)
+		return false;
+	// The DOGSKIN plugin's context is "<plugin name>\0DOGSKIN"
+	static const std::string tail("\0DOGSKIN", 8);
+	return receiverContext.size() >= tail.size()
+		   && receiverContext.compare(receiverContext.size() - tail.size(), tail.size(), tail) == 0;
 }
 
 void noteTalking(const QString &speaker) {
