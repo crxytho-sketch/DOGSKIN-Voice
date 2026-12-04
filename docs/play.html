@@ -114,24 +114,25 @@ input:focus{outline:none;border-color:var(--gold)}
         <li>โหลดปลั๊กอิน <a class="dl" data-asset="DOGSKIN-Voice.mumble_plugin" href="#">DOGSKIN-Voice.mumble_plugin</a><br>
           ดับเบิลคลิกไฟล์ → Mumble ถามติดตั้ง กด <b>Yes</b><br>
           (หรือใน Mumble: Configure → Settings → Plugins → Install plugin…)</li>
-        <li>ใน Mumble: Configure → Settings
-          <br>• <b>Plugins</b>: ติ๊ก <b>Link to Game and Transmit Position</b> และติ๊กช่อง Enable + PA ของ DOGSKIN Voice
-          <br>• <b>Audio Output</b>: เปิด <b>Positional Audio</b> (ใส่หูฟังติ๊ก Headphones ด้วย) แล้วกด OK</li>
+        <li>ใน Mumble: Configure → Settings → <b>Plugins</b> → ติ๊กช่อง <b>Enable</b> ของ DOGSKIN Voice แล้วกด OK<br>
+          (ไม่ต้องเปิด Positional Audio หรือ Link to Game ปลั๊กอินทำเสียง 3D เอง ใส่หูฟังจะได้ยินซ้าย-ขวาชัดสุด)</li>
         <li>กด <b>เข้าห้องเสียง</b> ด้านบน → Mumble จะเชื่อมให้เองในชื่อ Xbox ของคุณ</li>
       </ol>
-      <p class="warn">ปลั๊กอินจะปิดไมค์ Mumble เองตอนไมค์ในเกมปิด และทำเสียง 3D, ระยะเสียง, ไมค์โลก/กลุ่ม, เสียงก้อง ให้อัตโนมัติ</p>
+      <p class="warn">ปลั๊กอินจะปิดไมค์ Mumble เองตอนไมค์ในเกมปิด และทำเสียง 3D (ซ้าย-ขวา หน้า-หลัง), ระยะเสียง, ไมค์โลก/กลุ่ม, เสียงก้อง ให้อัตโนมัติ เหมือนแอป Android<br>เคยลงปลั๊กอินตัวเก่าไว้: โหลดไฟล์ใหม่แล้วดับเบิลคลิกติดตั้งทับได้เลย</p>
     </div>
 
     <div class="howto" id="tab-ios" role="tabpanel" hidden>
       <ol>
-        <li>ลงแอป <a class="dl" href="https://apps.apple.com/app/mumble/id443472808" rel="noopener">Mumble (App Store)</a></li>
-        <li>กลับมาหน้านี้ กด <b>เข้าห้องเสียง</b> → เปิดด้วย Mumble</li>
-        <li>อนุญาตไมค์ แล้วเข้าเกม</li>
+        <li>ลงแอป <a class="dl" href="https://apps.apple.com/app/id6806896342" rel="noopener">Mumblers (App Store)</a> ฟรี ต้องเป็น iOS 17 ขึ้นไป</li>
+        <li>ถ้าเคยลงแอป <b>Mumble</b> ตัวเก่าไว้ ให้<b>ลบทิ้งก่อน</b> ไม่งั้นลิงก์จะไปเปิดตัวเก่าที่เด้ง</li>
+        <li>กลับมาหน้านี้ ใส่ชื่อ Xbox แล้วกด <b>เข้าห้องเสียง</b> → เปิดด้วย Mumblers</li>
+        <li>อนุญาตไมค์ แล้วเข้าเกม ถือไมค์ DOGSKIN เพื่อเปิด/ปิดไมค์</li>
       </ol>
-      <p class="warn"><b>กดแล้วแอปเด้ง?</b> เปิดแอป Mumble เอง → กด <b>+</b> (Add Server / Favourite) แล้วใส่:<br>
+      <p class="warn"><b>กดแล้วไม่เข้า?</b> เปิดแอป Mumblers เอง → เพิ่มเซิร์ฟ (+) แล้วใส่:<br>
         Address: <b id="iosHost">-</b> · Port: <b id="iosPort">-</b> · Username: <b id="iosUser">ชื่อ Xbox ของคุณ</b><br>
-        บันทึกแล้วกดเข้า ถ้าถามเรื่องใบรับรอง ให้กด Trust / ยอมรับ</p>
-      <p class="warn">วงไมค์ ไมค์โลก ไมค์กลุ่ม และไมค์ปิดตามไอเทม ใช้ได้ตามปกติ (เซิร์ฟเป็นคนเลือกส่งเสียงให้) ที่ไม่มีบน iPhone คือเสียงค่อยๆ เบาลงตามระยะ และเสียงซ้าย-ขวา ใช้แอป Mumble ตัวอื่นอย่าง Mumblers ก็ได้</p>
+        บันทึกแล้วกดเข้า ถ้าถามเรื่องใบรับรองของเซิร์ฟ ให้กดเชื่อถือ / ยอมรับ</p>
+      <p class="warn">ในแอปตั้งเป็น <b>Voice Activity</b> (พูดแล้วติดเอง) จะสะดวกสุด ไมค์ในเกมเป็นตัวเปิด/ปิดให้อยู่แล้ว วงไมค์ ไมค์โลก ไมค์กลุ่ม ใช้ได้ปกติ (เซิร์ฟเลือกส่งเสียงเฉพาะคนที่วงไมค์มาถึง) ที่ไม่มีบน iPhone คือเสียงค่อยๆ เบาตามระยะกับเสียงซ้าย-ขวา</p>
+      <p class="warn">iOS ต่ำกว่า 17 ลง Mumblers ไม่ได้ ใช้ <a class="dl" href="https://apps.apple.com/app/mumble/id443472808" rel="noopener">Mumble ตัวเก่า</a> แล้วเพิ่มเซิร์ฟเองตามค่าด้านบนแทน (ตัวนี้บางเครื่องเด้ง)</p>
     </div>
   </div>
 </main>
@@ -189,6 +190,7 @@ if (!game || !voice) {
 
   const voiceLink = gt => {
     const user = encodeURIComponent(gt) + (pw ? ":" + encodeURIComponent(pw) : "");
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return `mumble://${user}@${voice.host}:${voice.port}/`;
     return `mumble://${user}@${voice.host}:${voice.port}/?version=1.2.0&title=${encodeURIComponent(name)}`;
   };
   $("iosHost").textContent = voice.host;

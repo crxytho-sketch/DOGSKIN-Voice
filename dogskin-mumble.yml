@@ -1,0 +1,257 @@
+# DOGSKIN Voice (Mumble) - builds the Android app (from Mumla), the Mumble plugin for PC and the
+# Bedrock add-on, then publishes them as a GitHub Release.
+#
+#   Actions tab > "DOGSKIN Mumble Build" > Run workflow
+#     * version empty      -> "talk-nightly" pre-release for testing
+#     * version e.g. 2.0.0 -> release "talk-v2.0.0", becomes "latest"
+#
+# File names never change, so .../releases/latest/download/<name> always gives the newest:
+#   DOGSKIN-Voice-Mumble-Android.apk   DOGSKIN-Voice.mumble_plugin   DOGSKIN-Voice-Mumble.mcaddon
+#   DOGSKIN-Voice-Mumble-Server.zip (bridge + installer)
+#   DOGSKIN-Mumble-Server-linux-x64.tar.gz (Mumble server that only sends voices to players in range)
+name: DOGSKIN Mumble Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 2.0.0 (empty = test build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  MUMLA_REPO: https://github.com/quite/mumla.git
+  MUMLA_COMMIT: b352860188f2e0a7c0f2cc6d331c95aa782282cb
+  NDK_VERSION: 25.1.8937393
+  MUMBLE_TAG: v1.5.939
+
+jobs:
+  # ------------------------------------------------------------------ Android (Mumla + DOGSKIN)
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21" }
+      - name: Get Mumla (GPL-3.0) and its submodules
+        run: |
+          git clone "$MUMLA_REPO" mumla
+          cd mumla
+          git checkout "$MUMLA_COMMIT"
+          git submodule update --init --recursive
+      - name: Android SDK + NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > mumla/local.properties
+      - name: Make it DOGSKIN Voice
+        run: python3 dogskin/mumble/android/patch_mumla.py mumla
+      - name: Signing
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/dogskin.keystore"
+            cat > mumla/app/signing.gradle <<'EOF'
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("DS_KEYSTORE"))
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ALIAS")
+                      keyPassword System.getenv("KEYSTORE_PASSWORD")
+                  }
+              }
+          }
+          EOF
+            echo "DS_SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret - building a debug APK."
+          fi
+      - name: Build
+        env:
+          DS_KEYSTORE: ${{ runner.temp }}/dogskin.keystore
+          ALIAS: ${{ secrets.ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          cd mumla
+          chmod +x gradlew
+          (cd libraries/humla/libs/humla-spongycastle && ../../gradlew --no-daemon -q jar)
+          # Build the voice codecs (opus, speex, celt) first: on a clean machine Gradle would otherwise pack the
+          # APK before ndk-build has made them, and the app crashes with "libjnicelt7.so not found".
+          "$ANDROID_HOME/ndk/$NDK_VERSION/ndk-build" -C libraries/humla/src/main/jni -j"$(nproc)"
+          ls -la libraries/humla/src/main/libs/*/
+          mkdir -p ../out
+          if [ "${DS_SIGNED:-}" = "1" ]; then
+            ./gradlew --no-daemon assembleFossRelease
+            apk=$(ls app/build/outputs/apk/foss/release/*.apk | grep -v unsigned | head -n1)
+          else
+            ./gradlew --no-daemon assembleFossDebug
+            apk=$(ls app/build/outputs/apk/foss/debug/*.apk | head -n1)
+          fi
+          for lib in libjniopus.so libjnispeex.so libjnicelt7.so libjnicelt11.so; do
+            unzip -l "$apk" | grep -q "lib/arm64-v8a/$lib" || { echo "::error::$lib missing from the APK"; exit 1; }
+          done
+          unzip -l "$apk" | grep "\.so$"
+          cp "$apk" ../out/DOGSKIN-Voice-Mumble-Android.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: "android", path: "out/DOGSKIN-Voice-Mumble-Android.apk" }
+
+  # ------------------------------------------------------------------ Mumble plugin
+  plugin:
+    name: Plugin ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, lib: "build/Release/dogskin.dll", out: "dogskin_win64.dll" }
+          - { os: ubuntu-latest, lib: "build/libdogskin.so", out: "libdogskin_linux64.so" }
+          - { os: macos-latest, lib: "build/libdogskin.dylib", out: "libdogskin_macos.dylib" }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        shell: bash
+        working-directory: dogskin/mumble/plugin
+        run: |
+          case "${{ runner.os }}" in
+            Windows) cmake -S . -B build -A x64 ;;
+            macOS)   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 ;;
+            *)       cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ;;
+          esac
+          cmake --build build --config Release
+          if [ "${{ runner.os }}" = "macOS" ]; then codesign --force --sign - "${{ matrix.lib }}"; fi
+          mkdir -p ../../../out && cp "${{ matrix.lib }}" "../../../out/${{ matrix.out }}"
+      - uses: actions/upload-artifact@v6
+        with: { name: "plugin-${{ matrix.os }}", path: "out/*" }
+
+  plugin-bundle:
+    name: Plugin bundle
+    needs: plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: "plugin-*", path: bundle, merge-multiple: true }
+      - name: Make DOGSKIN-Voice.mumble_plugin
+        run: |
+          cd bundle
+          cat > manifest.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <bundle version="1.0.0">
+            <assets>
+              <plugin os="windows" arch="x64">dogskin_win64.dll</plugin>
+              <plugin os="linux" arch="x64">libdogskin_linux64.so</plugin>
+              <plugin os="macos" arch="x64">libdogskin_macos.dylib</plugin>
+              <plugin os="macos" arch="x86_64">libdogskin_macos.dylib</plugin>
+              <plugin os="macos" arch="arm64">libdogskin_macos.dylib</plugin>
+              <plugin os="macos" arch="universal">libdogskin_macos.dylib</plugin>
+            </assets>
+            <name>DOGSKIN Voice</name>
+            <version>2.1.0</version>
+          </bundle>
+          EOF
+          mkdir -p ../out
+          zip -q ../out/DOGSKIN-Voice.mumble_plugin manifest.xml dogskin_win64.dll libdogskin_linux64.so libdogskin_macos.dylib
+          unzip -l ../out/DOGSKIN-Voice.mumble_plugin
+      - uses: actions/upload-artifact@v6
+        with: { name: "plugin-bundle", path: "out/*" }
+
+  # ------------------------------------------------------------------ Mumble server with DOGSKIN routing
+  server:
+    name: Mumble server (routing)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential cmake ninja-build pkg-config python3 \
+            qtbase5-dev qttools5-dev qttools5-dev-tools libqt5sql5-sqlite \
+            libprotobuf-dev protobuf-compiler libssl-dev libboost-dev libcap-dev > /dev/null
+      - name: Get Mumble ${{ env.MUMBLE_TAG }} (BSD-3-Clause)
+        run: git clone --depth 1 --branch "$MUMBLE_TAG" --recurse-submodules --shallow-submodules https://github.com/mumble-voip/mumble.git mumble
+      - name: Add DOGSKIN routing
+        run: python3 dogskin/mumble/server/patch_murmur.py mumble
+      - name: Build
+        run: |
+          cmake -S mumble -B mumble/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -Dclient=OFF -Dserver=ON -Dice=OFF -Dzeroconf=OFF -Dtests=OFF -Dplugins=OFF \
+            -Doverlay=OFF -Dwarnings-as-errors=OFF -Dbundled-gsl=ON
+          cmake --build mumble/build --target mumble-server
+          mkdir -p pkg/dogskin-mumble-server out
+          cp mumble/build/mumble-server pkg/dogskin-mumble-server/
+          strip pkg/dogskin-mumble-server/mumble-server
+          cp mumble/LICENSE pkg/dogskin-mumble-server/LICENSE-Mumble.txt
+          ldd pkg/dogskin-mumble-server/mumble-server
+          (cd pkg && tar czf ../out/DOGSKIN-Mumble-Server-linux-x64.tar.gz dogskin-mumble-server)
+      - uses: actions/upload-artifact@v6
+        with: { name: "server", path: "out/*" }
+
+  # ------------------------------------------------------------------ add-on + server files
+  addon:
+    name: Add-on + server files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Package
+        run: |
+          mkdir -p out
+          mkdir -p mc/DOGSKIN_Mumble_BP mc/DOGSKIN_Mumble_RP mc/DOGSKIN_Mumble_Link_BP
+          cp -r DOGSKIN.Addon/Mumble/packs/BP/. mc/DOGSKIN_Mumble_BP/
+          cp -r DOGSKIN.Addon/Mumble/packs/RP/. mc/DOGSKIN_Mumble_RP/
+          cp -r DOGSKIN.Addon/MumbleLink/packs/BP/. mc/DOGSKIN_Mumble_Link_BP/
+          (cd mc && zip -qr ../out/DOGSKIN-Voice-Mumble.mcaddon . -x "*.tsbuildinfo" "*.d.ts")
+          (cd dogskin/mumble && zip -q ../../out/DOGSKIN-Voice-Mumble-Server.zip dogskin_bridge.py install-mumble.sh)
+          ls -la out
+      - uses: actions/upload-artifact@v6
+        with: { name: "addon", path: "out/*" }
+
+  # ------------------------------------------------------------------ release
+  release:
+    name: Publish release
+    needs: [android, plugin-bundle, addon, server]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - run: rm -f dist/dogskin_win64.dll dist/libdogskin_linux64.so dist/libdogskin_macos.dylib; ls -la dist
+      - name: Pick release tag
+        id: tag
+        env:
+          RAW: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(printf '%s' "$RAW" | tr -d '\r\n ' | sed -E 's/[^A-Za-z0-9._-]//g; s/^[vV]//')"
+          if [ -z "$v" ]; then
+            tag=talk-nightly
+            echo "name=DOGSKIN Voice (Mumble) test build" >> "$GITHUB_OUTPUT"
+            echo "nightly=true" >> "$GITHUB_OUTPUT"
+            gh release delete talk-nightly --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          else
+            tag="talk-v$v"
+            echo "name=DOGSKIN Voice (Mumble) $v" >> "$GITHUB_OUTPUT"
+            echo "nightly=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: ${{ steps.tag.outputs.name }}
+          prerelease: ${{ steps.tag.outputs.nightly == 'true' }}
+          make_latest: ${{ steps.tag.outputs.nightly != 'true' }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*
+          body: |
+            ## DOGSKIN Voice (Mumble)
+            - **Android**: `DOGSKIN-Voice-Mumble-Android.apk`
+            - **PC (Windows / Mac / Linux)**: ลง Mumble จาก mumble.info แล้วเปิดไฟล์ `DOGSKIN-Voice.mumble_plugin`
+            - **iPhone**: แอป Mumble จาก App Store (ได้ยินทุกคน ไม่มีเสียง 3D)
+            - **แอดออน**: `DOGSKIN-Voice-Mumble.mcaddon`
+            - **VPS**: `curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/master/dogskin/mumble/install-mumble.sh | sudo bash`
+
+            Android app is based on Mumla (GPL-3.0, https://gitlab.com/quite/mumla). Source of the DOGSKIN changes: this repository, `dogskin/mumble/`.
