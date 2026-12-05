@@ -15,7 +15,7 @@
       20
     ],
     "uuid": "52a08da7-b3cc-508e-9e2a-df01cd89a696",
-    "version": [2, 1, 1]
+    "version": [2, 1, 3]
   },
   "modules": [
     {
@@ -23,7 +23,7 @@
       "language": "javascript",
       "uuid": "9e6a7508-e648-5426-b52b-a47cba2ee73d",
       "entry": "scripts/main.js",
-      "version": [2, 1, 1]
+      "version": [2, 1, 3]
     }
   ],
   "dependencies": [

@@ -59,9 +59,9 @@
     "type": "image",
     "anchor_from": "bottom_middle",
     "anchor_to": "bottom_middle",
-    // small, centred, just above where the item name pops up in creative; in survival it sits in the gap
-    // between the hearts and the hunger bar, below the item name
-    "offset": [ 0, -44 ],
+    // small, centred, above where the item name pops up in survival (hearts, hunger and armour push the item
+    // name up there); in creative it simply floats a little higher above the item name
+    "offset": [ 0, -72 ],
     "size": [ 20, 10 ],
     "layer": 20,
     "texture": "textures/ui/dogskin/offline",
