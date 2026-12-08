@@ -9,7 +9,9 @@ import android.app.ActivityManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
 import android.widget.Toast;
@@ -32,6 +34,10 @@ public final class DogskinPrefs {
     public static final String HIGHPASS = "ds_highpass";
     public static final String GATE = "ds_gate";
     public static final String RESET = "ds_reset";
+    public static final String ABOUT = "ds_about";
+    private static final String DISCORD = "https://discord.com/users/1445758297985781876";
+    // A direct zip download of the source (GPL-3.0 corresponding source), not the project page.
+    private static final String SOURCE_ZIP = "https://github.com/crxytho-sketch/DOGSKIN-Voice/archive/refs/heads/master.zip";
     private static final String CRASH = "ds_last_crash";
 
     // kept so the listener is not garbage collected
@@ -119,6 +125,47 @@ public final class DogskinPrefs {
             }
         }
         return def;
+    }
+
+    /** About: credits, licence notice (GPL-3.0 "Appropriate Legal Notices"), data used, voice rules, contact. */
+    public static void showAbout(Context context) {
+        String text = "DOGSKIN Voice " + BuildConfig.VERSION_NAME + "\nทำโดยทีม DOGSKIN\n\n"
+                + "ซอฟต์แวร์ที่ใช้\n"
+                + "• ดัดแปลงจาก VoiceCraft (GPL v3) โดย SineVector241, Miniontoby และผู้ร่วมพัฒนา\n"
+                + "• แอปนี้ดัดแปลงจาก Mumla และ Humla (GPL v3) โดย Daniel Lublin, Andrew Comminos และผู้ร่วมพัฒนา\n"
+                + "• เสียงผ่าน Mumble (BSD-3) โดย The Mumble Developers\n\n"
+                + "แอปนี้เป็นซอฟต์แวร์เสรีตามสัญญาอนุญาต GNU GPL เวอร์ชัน 3 ใช้ แก้ไข และแจกต่อได้ตามเงื่อนไขของสัญญานั้น "
+                + "โดยไม่มีการรับประกันใด ๆ ทั้งสิ้น อ่านสัญญาฉบับเต็มได้ที่ https://www.gnu.org/licenses/gpl-3.0.html "
+                + "ซอร์สโค้ดโหลดได้จากปุ่ม \"โหลดซอร์สโค้ด\" ด้านล่าง\n\n"
+                + "ข้อมูลที่ระบบใช้\n"
+                + "• ชื่อ Xbox, ตำแหน่ง ทิศที่หัน และมิติในเกม เพื่อคำนวณว่าใครได้ยินใคร ดังแค่ไหน มาจากทางไหน\n"
+                + "• สถานะไมค์ วงไมค์ กลุ่มเสียง ระดับเสียงที่ตั้งไว้ และสภาพรอบตัว (ห้อง ถ้ำ ใต้น้ำ)\n"
+                + "• ตำแหน่งและสถานะใช้แบบสด ๆ ไม่เก็บย้อนหลัง ค่าที่ตั้งเองเก็บไว้ในโลกเกม\n"
+                + "• ไม่อัดเสียง ไม่ขายหรือส่งข้อมูลให้ใคร เสียงผ่านเซิร์ฟเวอร์เสียงในไทยไปถึงคนที่ได้ยินเท่านั้น\n"
+                + "• เซิร์ฟเวอร์เสียงจดการเข้า-ออก (ชื่อและ IP) ไว้แก้ปัญหาและกันคนป่วน อยากให้ลบติดต่อผู้ดูแลได้\n\n"
+                + "กติกาเสียง\n"
+                + "• ห้ามด่า คุกคาม เหยียด หรือพูดลามก\n"
+                + "• ห้ามเปิดเพลงหรือเสียงดังรบกวนคนอื่น\n"
+                + "• จะไลฟ์หรืออัดเสียงที่มีคนอื่นพูด ต้องบอกคนที่อยู่ด้วยก่อน\n"
+                + "• ทำผิด แอดมินเตะหรือแบนออกจากห้องเสียงได้\n\n"
+                + "ชื่อและโลโก้ DOGSKIN เป็นของทีม DOGSKIN งานที่ดัดแปลงต้องใช้ชื่ออื่น\n"
+                + "ไม่ใช่ผลิตภัณฑ์ทางการของ Minecraft ไม่ได้รับการรับรองหรือเกี่ยวข้องกับ Mojang หรือ Microsoft\n\n"
+                + "ติดต่อ: ผู้ดูแล DOGSKIN VoiceCraft ทาง Discord";
+        new MaterialAlertDialogBuilder(context)
+                .setTitle("เกี่ยวกับ DOGSKIN Voice")
+                .setMessage(text)
+                .setPositiveButton("Discord", (d, w) -> open(context, DISCORD))
+                .setNeutralButton("โหลดซอร์สโค้ด", (d, w) -> open(context, SOURCE_ZIP))
+                .setNegativeButton("ปิด", null)
+                .show();
+    }
+
+    private static void open(Context context, String url) {
+        try {
+            context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Throwable t) {
+            Toast.makeText(context, url, Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Wipes every setting, server and certificate, then closes the app (like a fresh install). */

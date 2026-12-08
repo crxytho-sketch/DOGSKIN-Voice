@@ -4,7 +4,7 @@
     python3 patch_mumla.py <mumla checkout>
 
 Copies overlay/ on top (3D mixer, DOGSKIN Bridge client, settings, icons) and edits a few Mumla files in place:
-name, colours, Thai menus by default, DOGSKIN settings in the audio screen, reset button, app id.
+name, colours, Thai menus by default, DOGSKIN settings in the audio screen, about + reset buttons, app id.
 Every edit checks its anchor, so a changed upstream file stops the build instead of building something wrong.
 Mumla and Humla are GPL-3.0; so is this.
 """
@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.0.1"
-VERSION_CODE = 20001
+VERSION_NAME = "2.0.2"
+VERSION_CODE = 20002
 
 
 def patch(path: Path, pairs, count=1):
@@ -122,6 +122,8 @@ def main(root: Path):
             app:iconSpaceReserved="false"/>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/ds_other_category" app:iconSpaceReserved="false">
+        <Preference android:key="ds_about" android:title="@string/ds_about" android:summary="@string/ds_about_sum"
+            app:iconSpaceReserved="false"/>
         <Preference android:key="ds_reset" android:title="@string/ds_reset" android:summary="@string/ds_reset_sum"
             app:iconSpaceReserved="false"/>
     </PreferenceCategory>
@@ -136,7 +138,14 @@ def main(root: Path):
 
     patch(app / "src/main/java/se/lublin/mumla/preference/AudioSettingsFragment.java", [
         ("        updateAudioDependents(getPreferenceScreen(), inputPreference.getValue());\n    }",
-         """        androidx.preference.Preference reset = findPreference(se.lublin.mumla.DogskinPrefs.RESET);
+         """        androidx.preference.Preference about = findPreference(se.lublin.mumla.DogskinPrefs.ABOUT);
+        if (about != null) {
+            about.setOnPreferenceClickListener(p -> {
+                se.lublin.mumla.DogskinPrefs.showAbout(requireContext());
+                return true;
+            });
+        }
+        androidx.preference.Preference reset = findPreference(se.lublin.mumla.DogskinPrefs.RESET);
         if (reset != null) {
             reset.setOnPreferenceClickListener(p -> {
                 new androidx.appcompat.app.AlertDialog.Builder(requireContext())

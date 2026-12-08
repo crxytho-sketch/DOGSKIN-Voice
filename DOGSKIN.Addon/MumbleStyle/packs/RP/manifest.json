@@ -1,0 +1,36 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": [
+      "DOGSKIN"
+    ],
+    "license": "GPL-3.0"
+  },
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "min_engine_version": [
+      1,
+      21,
+      20
+    ],
+    "uuid": "99447f3f-46d9-54f9-8437-6b22ec5e6e35",
+    "version": [
+      2,
+      2,
+      11
+    ]
+  },
+  "modules": [
+    {
+      "description": "pack.description",
+      "type": "resources",
+      "uuid": "fec812f2-0dad-55c6-9e49-f9867b79acbb",
+      "version": [
+        2,
+        2,
+        11
+      ]
+    }
+  ]
+}

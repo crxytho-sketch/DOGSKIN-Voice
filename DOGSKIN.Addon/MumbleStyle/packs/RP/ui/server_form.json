@@ -1,0 +1,277 @@
+// DOGSKIN Voice - Menu Style.
+// DOGSKIN menus with buttons (form title starts with the invisible mark §d§g§s§r) get the DOGSKIN frame, title bar
+// and buttons (dogskin_form.json). Every other window keeps the game's look and layout; settings pages with
+// toggles / sliders keep the game's controls inside the DOGSKIN frame. GPL-3.0.
+{
+  "namespace": "server_form",
+  "main_screen_content": {
+    "controls": [
+      {
+        "server_form_factory": {
+          "type": "factory",
+          "control_ids": {
+            "long_form": "@server_form.dogskin_long_form",
+            "custom_form": "@server_form.dogskin_custom_form"
+          }
+        }
+      }
+    ]
+  },
+  "dogskin_long_form": {
+    "type": "panel",
+    "size": [
+      225,
+      200
+    ],
+    "layer": 2,
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "controls": [
+      {
+        "normal_frame@common.common_panel": {
+          "$dialog_background": "dialog_background_hollow_3",
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "((#title_text - '§d§g§s§r') = #title_text)",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "normal_title@common_dialogs.title_label": {
+          "$text_name": "#title_text",
+          "$title_text_binding_type": "none",
+          "$title_size": [
+            "100% - 15px",
+            10
+          ],
+          "$title_max_size": [
+            "100% - 15px",
+            10
+          ],
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "((#title_text - '§d§g§s§r') = #title_text)",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "dogskin_frame@dogskin_form.window": {
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(not ((#title_text - '§d§g§s§r') = #title_text))",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "panel_indent": {
+          "type": "panel",
+          "size": [
+            "100% - 16px",
+            "100% - 31px"
+          ],
+          "offset": [
+            0,
+            23
+          ],
+          "anchor_from": "top_middle",
+          "anchor_to": "top_middle",
+          "layer": 2,
+          "controls": [
+            {
+              "inside_header_panel@server_form.long_form_panel": {}
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "dogskin_custom_form": {
+    "type": "panel",
+    "size": [
+      225,
+      200
+    ],
+    "layer": 2,
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "controls": [
+      {
+        "normal_frame@common.common_panel": {
+          "$dialog_background": "dialog_background_hollow_3",
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "((#title_text - '§d§g§s§r') = #title_text)",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "normal_title@common_dialogs.title_label": {
+          "$text_name": "#title_text",
+          "$title_text_binding_type": "none",
+          "$title_size": [
+            "100% - 15px",
+            10
+          ],
+          "$title_max_size": [
+            "100% - 15px",
+            10
+          ],
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "((#title_text - '§d§g§s§r') = #title_text)",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "dogskin_frame@dogskin_form.window": {
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(not ((#title_text - '§d§g§s§r') = #title_text))",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "panel_indent": {
+          "type": "panel",
+          "size": [
+            "100% - 16px",
+            "100% - 31px"
+          ],
+          "offset": [
+            0,
+            23
+          ],
+          "anchor_from": "top_middle",
+          "anchor_to": "top_middle",
+          "layer": 2,
+          "controls": [
+            {
+              "inside_header_panel@server_form.custom_form_panel": {}
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "custom_form_scrolling_content": {
+    "type": "stack_panel",
+    "size": [
+      "100% - 4px",
+      "100%c"
+    ],
+    "offset": [
+      2,
+      0
+    ],
+    "orientation": "vertical",
+    "anchor_from": "top_left",
+    "anchor_to": "top_left",
+    "controls": [
+      {
+        "generated_form@server_form.generated_contents": {}
+      },
+      {
+        "submit_button@common_buttons.light_content_button": {
+          "$pressed_button_name": "button.submit_custom_form",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "size": [
+            "100%",
+            32
+          ],
+          "$button_content": "dogskin_form.submit_content",
+          "bindings": [
+            {
+              "binding_name": "#submit_button_visible",
+              "binding_name_override": "#visible"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "long_form_dynamic_buttons_panel": {
+    "factory": {
+      "name": "buttons",
+      "control_ids": {
+        "button": "@server_form.dogskin_dynamic_button",
+        "label": "@server_form.dynamic_label",
+        "header": "@server_form.dynamic_header",
+        "divider": "@settings_common.option_group_section_divider"
+      }
+    }
+  },
+  "dogskin_dynamic_button": {
+    "type": "panel",
+    "size": [
+      "100%",
+      32
+    ],
+    "controls": [
+      {
+        "normal@server_form.dynamic_button": {
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "((#title_text - '§d§g§s§r') = #title_text)",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "dogskin@dogskin_form.button": {
+          "bindings": [
+            {
+              "binding_name": "#title_text"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(not ((#title_text - '§d§g§s§r') = #title_text))",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
