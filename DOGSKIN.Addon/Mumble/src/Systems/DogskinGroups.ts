@@ -7,9 +7,11 @@
 //  - A player is in at most one group. Up to 8 groups (one voice-server bitmask bit each).
 import {Player, world} from "@minecraft/server";
 import {ActionFormData, ModalFormData} from "@minecraft/server-ui";
+import {GREEN, RED, T} from "./DogskinUi";
 
 const STORE_KEY = "dogskin:groups";
 const MAX_GROUPS = 8;
+const ICON = "textures/ui/dogskin/menu/";
 
 export interface VoiceGroup {
     id: number; // 0..7 -> bitmask 0x0100 << id
@@ -109,24 +111,30 @@ export class DogskinGroups {
     }
 
     // ---------------------------------------------------------------- menus
+    private static Members(group: VoiceGroup): string {
+        return group.members.map(m => `${m === group.leader ? "§e★ " : "§f• "}${DogskinGroups.NameOf(group, m)}`).join("\n");
+    }
+
     /** Operator menu: list groups, create a group. */
     public async ShowMainMenu(player: Player): Promise<void> {
         if (!IsOperator(player)) return this.ShowMyGroup(player);
         const groups = this.All();
-        const form = new ActionFormData().title("§l§cDOG§eSKIN§r §r- กลุ่มเสียง").body("เลือกกลุ่ม หรือสร้างกลุ่มใหม่");
-        for (const g of groups) form.button(`${g.name}\n§8${g.members.length} คน · หัวหน้า ${DogskinGroups.NameOf(g, g.leader)}`);
-        form.button("§a+ สร้างกลุ่มใหม่");
+        const form = new ActionFormData().title(T("กลุ่มเสียง"));
+        for (const g of groups) form.button(`${g.name}\n§8${g.members.length} คน · หัวหน้า ${DogskinGroups.NameOf(g, g.leader)}`, ICON + "group");
+        if (groups.length < MAX_GROUPS) form.button(GREEN + "สร้างกลุ่มใหม่", ICON + "plus_w");
         const res = await form.show(player);
         if (res.canceled || res.selection === undefined) return;
         if (res.selection < groups.length) return this.ShowGroup(player, groups[res.selection]);
 
         if (groups.length >= MAX_GROUPS) return;
         const nameRes = await new ModalFormData()
-            .title("สร้างกลุ่มเสียง")
+            .title(T("สร้างกลุ่มเสียง"))
             .textField("ชื่อกลุ่ม", "เช่น ทีมแดง", {defaultValue: `กลุ่ม ${groups.length + 1}`})
+            .submitButton("สร้างกลุ่ม")
             .show(player);
-        if (nameRes.canceled || !nameRes.formValues) return;
-        const name = String(nameRes.formValues[0] ?? "").trim().slice(0, 24) || `กลุ่ม ${groups.length + 1}`;
+        if (nameRes.canceled || !nameRes.formValues) return this.ShowMainMenu(player);
+        const typed = nameRes.formValues.find(v => typeof v === "string");
+        const name = String(typed ?? "").trim().slice(0, 24) || `กลุ่ม ${groups.length + 1}`;
         const created = this.Create(player, name);
         if (created) await this.ShowGroup(player, created);
     }
@@ -136,16 +144,16 @@ export class DogskinGroups {
         const group = this.Of(player.id);
         if (!group) {
             if (IsOperator(player)) return this.ShowMainMenu(player);
-            await new ActionFormData().title("§l§cDOG§eSKIN§r §r- กลุ่มเสียง").body("คุณยังไม่ได้อยู่ในกลุ่มเสียง\nให้แอดมินดึงคุณเข้ากลุ่มก่อน").button("ปิด").show(player);
+            await new ActionFormData().title(T("กลุ่มเสียง")).body("คุณยังไม่ได้อยู่ในกลุ่มเสียง").button("ปิด", ICON + "back").show(player);
             return;
         }
         if (this.CanManage(player, group)) return this.ShowGroup(player, group);
 
         const res = await new ActionFormData()
-            .title(`§6${group.name}`)
-            .body(group.members.map(m => `${m === group.leader ? "§e★ " : "§f• "}${DogskinGroups.NameOf(group, m)}`).join("\n"))
-            .button("§cออกจากกลุ่ม")
-            .button("ปิด")
+            .title(T(group.name))
+            .body(`สมาชิก (${group.members.length})\n${DogskinGroups.Members(group)}`)
+            .button(RED + "ออกจากกลุ่ม", ICON + "leave_w")
+            .button("ปิด", ICON + "back")
             .show(player);
         if (!res.canceled && res.selection === 0) this.Kick(group, player.id);
     }
@@ -153,55 +161,68 @@ export class DogskinGroups {
     private async ShowGroup(player: Player, group: VoiceGroup): Promise<void> {
         const live = this.All().find(g => g.id === group.id);
         if (!live || !this.CanManage(player, live)) return;
-        const op = IsOperator(player);
-        const form = new ActionFormData()
-            .title(`§6${live.name}`)
-            .body(live.members.map(m => `${m === live.leader ? "§e★ " : "§f• "}${DogskinGroups.NameOf(live, m)}`).join("\n"))
-            .button("§a+ ดึงคนเข้ากลุ่ม")
-            .button("§c- เตะออกจากกลุ่ม");
-        if (op) form.button("ตั้งหัวหน้ากลุ่ม");
-        form.button("§4ลบกลุ่ม");
-        const res = await form.show(player);
+        const res = await new ActionFormData()
+            .title(T(live.name))
+            .body(`สมาชิก (${live.members.length})\n${DogskinGroups.Members(live)}`)
+            .button("ดึงคนเข้ากลุ่ม", ICON + "plus")
+            .button("เตะออกจากกลุ่ม", ICON + "minus")
+            .button("ตั้งหัวหน้ากลุ่ม", ICON + "star")
+            .button(RED + "ลบกลุ่ม", ICON + "trash_w")
+            .button("ย้อนกลับ", ICON + "back")
+            .show(player);
         if (res.canceled || res.selection === undefined) return;
-        const action = op ? res.selection : (res.selection >= 2 ? res.selection + 1 : res.selection);
 
-        switch (action) {
+        switch (res.selection) {
             case 0: {
                 const candidates = world.getAllPlayers().filter(p => !live.members.includes(p.id));
-                if (candidates.length === 0) return this.ShowGroup(player, live);
-                const pick = new ActionFormData().title("ดึงใครเข้ากลุ่ม").body("คนที่อยู่กลุ่มอื่นจะถูกย้ายมากลุ่มนี้");
+                const pick = new ActionFormData().title(T("ดึงใครเข้ากลุ่ม"));
                 for (const c of candidates) {
                     const other = this.Of(c.id);
-                    pick.button(other ? `${c.name}\n§8ตอนนี้อยู่ ${other.name}` : c.name);
+                    pick.button(other ? `${c.name}\n§8ตอนนี้อยู่ ${other.name}` : c.name, ICON + "person");
                 }
+                pick.button("ย้อนกลับ", ICON + "back");
                 const r = await pick.show(player);
-                if (!r.canceled && r.selection !== undefined) this.Add(live, candidates[r.selection]);
+                if (r.canceled) return;
+                if (r.selection !== undefined && r.selection < candidates.length) this.Add(live, candidates[r.selection]);
                 return this.ShowGroup(player, live);
             }
             case 1: {
-                const others = live.members.filter(m => m !== player.id || op);
-                if (others.length === 0) return this.ShowGroup(player, live);
-                const pick = new ActionFormData().title("เตะใครออก");
-                for (const m of others) pick.button(DogskinGroups.NameOf(live, m));
+                const others = [...live.members];
+                const pick = new ActionFormData().title(T("เตะใครออก"));
+                for (const m of others) pick.button(DogskinGroups.NameOf(live, m), ICON + "person");
+                pick.button("ย้อนกลับ", ICON + "back");
                 const r = await pick.show(player);
-                if (!r.canceled && r.selection !== undefined) this.Kick(live, others[r.selection]);
-                return this.All().some(g => g.id === live.id) ? this.ShowGroup(player, live) : undefined;
+                if (r.canceled) return;
+                if (r.selection !== undefined && r.selection < others.length) this.Kick(live, others[r.selection]);
+                return this.All().some(g => g.id === live.id) ? this.ShowGroup(player, live) : this.ShowMainMenu(player);
             }
             case 2: {
-                const pick = new ActionFormData().title("ใครเป็นหัวหน้า");
-                for (const m of live.members) pick.button(DogskinGroups.NameOf(live, m));
+                const pick = new ActionFormData().title(T("ใครเป็นหัวหน้า"));
+                for (const m of live.members) {
+                    const lead = m === live.leader;
+                    pick.button(`${lead ? "» " : ""}${DogskinGroups.NameOf(live, m)}`, ICON + (lead ? "star" : "person"));
+                }
+                pick.button("ย้อนกลับ", ICON + "back");
                 const r = await pick.show(player);
-                if (!r.canceled && r.selection !== undefined) {
+                if (r.canceled) return;
+                if (r.selection !== undefined && r.selection < live.members.length) {
                     live.leader = live.members[r.selection];
                     this.Save();
                 }
                 return this.ShowGroup(player, live);
             }
             case 3: {
-                const confirm = await new ActionFormData().title(`ลบ ${live.name}?`).button("§4ลบเลย").button("ยกเลิก").show(player);
-                if (!confirm.canceled && confirm.selection === 0) this.Delete(live);
-                return;
+                const confirm = await new ActionFormData().title(T(`ลบ ${live.name}?`))
+                    .button(RED + "ลบเลย", ICON + "trash_w").button("ยกเลิก", ICON + "back").show(player);
+                if (confirm.canceled) return;
+                if (confirm.selection === 0) {
+                    this.Delete(live);
+                    return this.ShowMainMenu(player);
+                }
+                return this.ShowGroup(player, live);
             }
+            case 4:
+                return this.ShowMainMenu(player);
         }
     }
 }

@@ -1,12 +1,15 @@
-// DOGSKIN Volume: right-click (tap) another player to set how loud YOU hear them, 0% - 200%, or mute them for you.
-// Only works with an empty hand or a DOGSKIN mic in hand, so it does not clash with other add-ons' items.
-// Saved per player, sent to the bridge by name and applied by the voice app of the listener.
+// DOGSKIN Volume: how loud YOU hear each player (0% - 200%, or muted), plus "เสียงทั้งหมด" for everyone at once.
+//   Mic menu -> ปรับเสียงผู้เล่น: master volume on top, then every player online.
+//   Hold a mic, look at a player (8 blocks) and tap sneak twice: that player's volume (see DogskinMic).
+// Saved per player. The add-on sends the result (player volume x master, max 200%) to the bridge by name and the
+// listener's voice app applies it.
 import {Player, world} from "@minecraft/server";
-import {ModalFormData} from "@minecraft/server-ui";
-import {SetVolumeForm} from "./DogskinMic";
+import {ActionFormData, ModalFormData} from "@minecraft/server-ui";
+import {GREEN, T} from "./DogskinUi";
 
 const VOLUME_KEY = "dogskin:volumes"; // player: JSON {"<target player id>": percent}
-const ALLOWED_ITEMS = ["dogskin:mic_on", "dogskin:mic_off", "dogskin:mic_group", "dogskin:mic_group_off"];
+const MASTER_KEY = "dogskin:master"; // player: number 0-200, unset = 100
+const ICON = "textures/ui/dogskin/menu/";
 
 export function LoadVolumes(player: Player): Record<string, number> {
     try {
@@ -25,49 +28,102 @@ function SaveVolumes(player: Player, volumes: Record<string, number>) {
     player.setDynamicProperty(VOLUME_KEY, Object.keys(clean).length ? JSON.stringify(clean) : undefined);
 }
 
+export function Master(player: Player): number {
+    const v = player.getDynamicProperty(MASTER_KEY);
+    return typeof v === "number" ? Math.max(0, Math.min(200, Math.round(v))) : 100;
+}
+
+function Values(values: (string | number | boolean | undefined)[]): (number | boolean)[] {
+    return values.filter(v => typeof v === "number" || typeof v === "boolean") as (number | boolean)[];
+}
+
 export class DogskinVolume {
     private readonly _open = new Set<string>();
 
-    constructor() {
-        world.afterEvents.playerInteractWithEntity.subscribe(ev => {
-            try {
-                if (!(ev.target instanceof Player) || ev.target.id === ev.player.id) return;
-                const held = ev.itemStack?.typeId;
-                if (held !== undefined && !ALLOWED_ITEMS.includes(held)) return;
-                void this.ShowForm(ev.player, ev.target);
-            } catch {
-                //Do Nothing
-            }
-        });
-        SetVolumeForm((viewer, target) => void this.ShowForm(viewer, target)); // sneak + use mic while looking at someone
-    }
+    /** Is this player talking right now (for the "กำลังพูด" line)? Set by DogskinMic. */
+    public IsTalking: (player: Player) => boolean = () => false;
 
-    /** Personal volumes of this listener for the players online now: name -> percent (100 left out). */
+    /** Volumes this listener hears the players online now with: name -> percent (100 left out). */
     public Report(viewer: Player, online: Player[]): Record<string, number> {
         const volumes = LoadVolumes(viewer);
+        const master = Master(viewer);
         const out: Record<string, number> = {};
         for (const p of online) {
-            const v = volumes[p.id];
-            if (v !== undefined && v !== 100 && p.id !== viewer.id) out[p.name] = v;
+            if (p.id === viewer.id) continue;
+            const own = volumes[p.id] ?? 100;
+            const v = Math.min(200, Math.round(own * master / 100));
+            if (v !== 100) out[p.name] = v;
         }
         return out;
     }
 
-    private async ShowForm(viewer: Player, target: Player) {
+    /** "ปรับเสียงผู้เล่น": master volume, then everyone online. */
+    public async ShowPlayers(viewer: Player, back?: () => void): Promise<void> {
+        const volumes = LoadVolumes(viewer);
+        const others = world.getAllPlayers().filter(p => p.id !== viewer.id)
+            .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+        const form = new ActionFormData().title(T("ปรับเสียงผู้เล่น"));
+        const count = `ผู้เล่นออนไลน์ (${others.length})`;
+        const withLabel = typeof (form as unknown as { label?: unknown }).label === "function";
+        if (!withLabel) form.body(count); // older game versions: no labels between buttons
+        form.button(`${GREEN}เสียงทั้งหมด: ${Master(viewer)}%`, ICON + "volume_w");
+        if (withLabel) form.label(count);
+        for (const p of others) {
+            const v = volumes[p.id] ?? 100;
+            form.button(`${p.name}\n${v === 0 ? "§cปิดเสียงอยู่" : `§8${v}%`}`, ICON + "person");
+        }
+        form.button("ย้อนกลับ", ICON + "back");
+        const res = await form.show(viewer);
+        if (res.canceled || res.selection === undefined) return;
+        const s = res.selection;
+        if (s === 0) {
+            await this.ShowMaster(viewer);
+            return this.ShowPlayers(viewer, back);
+        }
+        if (s - 1 < others.length) {
+            const target = others[s - 1];
+            if (target.isValid) await this.ShowPerson(viewer, target);
+            return this.ShowPlayers(viewer, back);
+        }
+        back?.();
+    }
+
+    /** "เสียงทั้งหมด": scales everyone you hear. */
+    public async ShowMaster(viewer: Player): Promise<void> {
+        const res = await new ModalFormData()
+            .title(T("เสียงทั้งหมด"))
+            .slider("เสียงทั้งหมด (%)", 0, 200, {valueStep: 5, defaultValue: Master(viewer)})
+            .submitButton("บันทึก")
+            .show(viewer);
+        if (res.canceled || !res.formValues) return;
+        const v = Values(res.formValues)[0];
+        if (typeof v === "number") viewer.setDynamicProperty(MASTER_KEY, Math.max(0, Math.min(200, Math.round(v))) === 100 ? undefined : Math.round(v));
+    }
+
+    /** One player's volume, for this listener only. */
+    public async ShowPerson(viewer: Player, target: Player): Promise<void> {
         if (this._open.has(viewer.id)) return;
         this._open.add(viewer.id);
         try {
             const volumes = LoadVolumes(viewer);
             const current = volumes[target.id] ?? 100;
+            let info = "";
+            if (target.dimension.id === viewer.dimension.id) {
+                const a = target.location, b = viewer.location;
+                info = `ห่าง ${Math.round(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))} บล็อก`;
+            } else {
+                info = "อยู่คนละมิติ";
+            }
+            if (this.IsTalking(target)) info += " · §aกำลังพูด";
             const res = await new ModalFormData()
-                .title(`§l§cDOG§eSKIN§r ปรับเสียง`)
-                .label(`เสียงของ §e${target.name}§r ที่คุณได้ยิน (คนอื่นไม่เปลี่ยน)`)
-                .slider("ความดัง (%)", 0, 200, {valueStep: 5, defaultValue: current === 0 ? 100 : current})
+                .title(T(`ปรับเสียง: ${target.name}`))
+                .label(info)
+                .slider("ความดังของคนนี้ (%)", 0, 200, {valueStep: 5, defaultValue: current === 0 ? 100 : current})
                 .toggle("ปิดเสียงคนนี้", {defaultValue: current === 0})
                 .submitButton("บันทึก")
                 .show(viewer);
             if (res.canceled || !res.formValues) return;
-            const values = res.formValues.filter(v => typeof v === "number" || typeof v === "boolean");
+            const values = Values(res.formValues);
             const percent = values[0] as number;
             const mute = values[1] as boolean;
             volumes[target.id] = mute ? 0 : Math.max(0, Math.min(200, Math.round(percent)));

@@ -40,5 +40,5 @@ function Collect() {
     return { fx: FxEnabled(), players };
 }
 const bridge = new Bridge(Collect);
-mic = new DogskinMic(bridge);
+mic = new DogskinMic(bridge, volume);
 new DogskinSetup(bridge);

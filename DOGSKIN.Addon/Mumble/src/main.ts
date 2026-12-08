@@ -44,5 +44,5 @@ function Collect(): GameReport {
 }
 
 const bridge = new Bridge(Collect);
-mic = new DogskinMic(bridge);
+mic = new DogskinMic(bridge, volume);
 new DogskinSetup(bridge);

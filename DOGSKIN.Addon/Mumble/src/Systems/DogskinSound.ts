@@ -1,6 +1,7 @@
 // DOGSKIN Sound: makes voices sound like they are really in the world.
 //   3D       - voices come from the left / right depending on where the speaker stands (done by the voice apps).
 //   Rooms    - a small room gives a short slap-back, a big hall or cave a longer echo, outdoors none.
+//              Leaves, moss, fences, bars, chains and open doors do not make a room (sound goes through).
 //   Water    - head under water = muffled voice.
 // Measures every player's surroundings every 10 game ticks; the result goes to the bridge with the position.
 import {CommandPermissionLevel, CustomCommandOrigin, CustomCommandParamType, CustomCommandStatus, Player, system, world} from "@minecraft/server";
@@ -20,6 +21,24 @@ const HORIZONTAL = [
 ];
 const UP = {x: 0, y: 1, z: 0};
 const STONE = /stone|deepslate|tuff|granite|diorite|andesite|basalt|netherrack|calcite|dripstone|ore|bedrock|obsidian|end_stone/;
+// Blocks a voice goes through: a ray that hits one of these counts as "open" in that direction.
+//   leaves (any add-on's too), moss blocks / carpets, fences + fence gates, iron / copper bars, chains
+// Doors and trapdoors count as open only while they are open. Glass, stairs, slabs, roots, solid blocks = wall.
+const OPEN = /leaves|moss_block|moss_carpet|fence|_bars$|(^|:|_)chain$/;
+const DOOR = /door/; // doors and trapdoors
+
+function LetsSoundThrough(block: { typeId: string, permutation: { getState(name: string): unknown } }): boolean {
+    const id = block.typeId;
+    if (OPEN.test(id)) return true;
+    if (DOOR.test(id)) {
+        try {
+            return block.permutation.getState("open_bit") === true;
+        } catch {
+            return false;
+        }
+    }
+    return false;
+}
 
 export interface Room {
     factor: number;
@@ -97,7 +116,7 @@ export class DogskinSound {
                     includeLiquidBlocks: false,
                     includePassableBlocks: false
                 });
-                if (!hit) return undefined;
+                if (!hit || LetsSoundThrough(hit.block)) return undefined;
                 const b = hit.block.location;
                 return {
                     distance: Math.hypot(b.x + 0.5 - head.x, b.y + 0.5 - head.y, b.z + 0.5 - head.z),
