@@ -200,10 +200,11 @@ jobs:
       - name: Package
         run: |
           mkdir -p out
-          mkdir -p mc/DOGSKIN_Mumble_BP mc/DOGSKIN_Mumble_RP mc/DOGSKIN_Mumble_Link_BP
+          mkdir -p mc/DOGSKIN_Mumble_BP mc/DOGSKIN_Mumble_RP mc/DOGSKIN_Mumble_Link_BP mc/DOGSKIN_Mumble_Style_RP
           cp -r DOGSKIN.Addon/Mumble/packs/BP/. mc/DOGSKIN_Mumble_BP/
           cp -r DOGSKIN.Addon/Mumble/packs/RP/. mc/DOGSKIN_Mumble_RP/
           cp -r DOGSKIN.Addon/MumbleLink/packs/BP/. mc/DOGSKIN_Mumble_Link_BP/
+          cp -r DOGSKIN.Addon/MumbleStyle/packs/RP/. mc/DOGSKIN_Mumble_Style_RP/
           (cd mc && zip -qr ../out/DOGSKIN-Voice-Mumble.mcaddon . -x "*.tsbuildinfo" "*.d.ts")
           (cd dogskin/mumble && zip -q ../../out/DOGSKIN-Voice-Mumble-Server.zip dogskin_bridge.py install-mumble.sh)
           ls -la out
@@ -250,8 +251,9 @@ jobs:
             ## DOGSKIN Voice (Mumble)
             - **Android**: `DOGSKIN-Voice-Mumble-Android.apk`
             - **PC (Windows / Mac / Linux)**: ลง Mumble จาก mumble.info แล้วเปิดไฟล์ `DOGSKIN-Voice.mumble_plugin`
-            - **iPhone**: แอป Mumble จาก App Store (ได้ยินทุกคน ไม่มีเสียง 3D)
+            - **iPhone**: แอป Mumblers จาก App Store (iOS 17 ขึ้นไป)
             - **แอดออน**: `DOGSKIN-Voice-Mumble.mcaddon`
             - **VPS**: `curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/master/dogskin/mumble/install-mumble.sh | sudo bash`
 
             Android app is based on Mumla (GPL-3.0, https://gitlab.com/quite/mumla). Source of the DOGSKIN changes: this repository, `dogskin/mumble/`.
+            ซอร์สโค้ด (GPL-3.0): ไฟล์ Source code ด้านล่าง · Mumble server: BSD-3-Clause, สัญญาอยู่ในไฟล์ `LICENSE-Mumble.txt`
