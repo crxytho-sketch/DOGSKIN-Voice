@@ -115,27 +115,11 @@ section{padding:88px 0}
 .note b{color:var(--bone)}
 @media (max-width:820px){.game{grid-template-columns:1fr}.row{grid-template-columns:120px minmax(0,1fr)}}
 
-/* owners */
-.own{background:var(--ink2);border-top:3px solid var(--red)}
-.own ol{margin:0;padding:0;list-style:none;display:grid;gap:18px;counter-reset:o}
-.own li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;align-items:start}
-.own li::before{counter-increment:o;content:counter(o);display:grid;place-items:center;width:56px;height:56px;background:var(--red);color:#fff;font:italic 900 30px Kanit,sans-serif;border:3px solid #000;transform:rotate(-4deg)}
-.own h3{font:italic 800 22px Kanit,sans-serif;margin:4px 0 6px}
-.own p{margin:0;color:var(--mute)}
 .cmd{display:flex;gap:8px;margin-top:10px}
 .cmd code{flex:1;display:block;padding:12px 14px;background:#000;border:2px solid #3d1a1a;color:var(--gold2);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .cmd button{flex:none;min-width:84px;min-height:46px;border:2px solid var(--gold);background:transparent;color:var(--gold);font:700 15px Kanit,sans-serif;cursor:pointer}
 .cmd button:hover{background:var(--gold);color:var(--ink)}
 
-/* faq */
-.faq{display:grid;gap:10px;max-width:860px}
-.faq details{background:var(--ink2);border:2px solid #2f1414}
-.faq details[open]{border-color:var(--red)}
-.faq summary{cursor:pointer;list-style:none;padding:16px 50px 16px 18px;font:700 18px Kanit,sans-serif;position:relative}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";position:absolute;right:18px;top:10px;font:900 28px Kanit,sans-serif;color:var(--gold)}
-.faq details[open] summary::after{content:"–"}
-.faq p{margin:0;padding:0 18px 18px;color:var(--mute)}
 
 footer{padding:40px 0 56px;border-top:3px solid var(--red);color:var(--mute);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
@@ -153,7 +137,6 @@ footer .nmo{font-size:12px;opacity:.8}
     <a href="#download">โหลดแอป</a>
     <a href="#how">วิธีเข้า</a>
     <a href="#game">ในเกม</a>
-    <a href="#owners">เจ้าของเซิร์ฟ</a>
     <a class="hot" href="#how">เข้าห้องเสียง</a>
   </div>
 </div></nav>
@@ -201,8 +184,8 @@ footer .nmo{font-size:12px;opacity:.8}
   <div class="game">
     <div>
       <div class="row"><b>เปิด / ปิด</b><span>ถือไมค์ขึ้นมา 1 ที สลับเปิดปิดแล้วค้างไว้ เปลี่ยนไปถือดาบก็ยังเปิดอยู่</span></div>
-      <div class="row"><b>ไอเทมไมค์</b><span>ทิ้งแล้วหายไป ได้คืนเองในกระเป๋า ตายแล้วไม่หาย ไม่มีไมค์ซ้ำ</span></div>
-      <div class="row"><b>ดูสถานะ</b><span>ไมค์สว่าง = เปิด · เทามีขีดแดง = ปิด · ไอคอนท้ายชื่อบอกว่าพูดอยู่ไหม</span></div>
+      <div class="row"><b>ไอเทมไมค์</b><span>ทิ้งหรือตายแล้วได้คืนเองในกระเป๋า (กลับมาเป็นไมค์ปิด) ไม่มีไมค์ซ้ำ</span></div>
+      <div class="row"><b>ดูสถานะ</b><span>ไอคอนเหนือฮอตบาร์บอกสถานะตัวเองตลอด (พูด / เงียบ / ปิดไมค์ / ไมค์โลก / ไมค์กลุ่ม / ปิดหู / ยังไม่เชื่อมแอป) · ไมค์สว่าง = เปิด · เทามีขีดแดง = ปิด · ไอคอนท้ายชื่อบอกว่าพูดอยู่ไหม</span></div>
       <div class="row"><b>วงไมค์</b><span>ย่อตัว + แตะไมค์ เลือก 4 / 8 / 12 / 15 / 24 / 32 / 64 บล็อก หรือเลือกเองด้วยแถบเลื่อน มีวงกลมบนพื้นเลือกสีได้</span></div>
     </div>
     <div>
@@ -213,30 +196,6 @@ footer .nmo{font-size:12px;opacity:.8}
       <div class="row"><b>ปรับเสียงคน</b><span>ถือไมค์ หันหาคนนั้นแล้วย่อ 2 ครั้ง หรือเมนูไมค์ → ปรับเสียงผู้เล่น (มีเสียงทั้งหมดด้วย)</span></div>
     </div>
     <p class="note"><b>เสียงเปลี่ยนตามที่</b> ยิ่งห่างยิ่งเบา ได้ยินจากทิศที่เพื่อนยืน ในห้องใหญ่/ถ้ำเสียงก้อง ใต้น้ำเสียงอู้อี้ อยู่คนละมิติไม่ได้ยินกัน ใส่หูฟังจะชัดสุด</p>
-  </div>
-</div></section>
-
-<section class="own" id="owners"><div class="wrap">
-  <div class="sec-title"><h2>เจ้าของ<em>เซิร์ฟ</em></h2><p>ตั้งครั้งเดียว ใช้ VPS Ubuntu 1 ตัว + เซิร์ฟ Bedrock (BDS) ที่ลงแอดออนได้</p></div>
-  <ol>
-    <li><div><h3>ลงแอดออน</h3><p>ลง <code>DOGSKIN-Voice-Mumble.mcaddon</code> (เอาแพ็ก DOGSKIN ตัวเก่าออกก่อน) เปิด Beta APIs และอนุญาต <code>@minecraft/server-net</code> ใน permissions.json แล้วรีสตาร์ต</p></div></li>
-    <li><div><h3>เปิดเซิร์ฟเวอร์เสียงบน VPS</h3><p>เข้า VPS ด้วย <code>ssh root@IP</code> แล้ววางบรรทัดนี้ ลง Mumble server + DOGSKIN Bridge ให้ครบ</p>
-      <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/crxytho-sketch/DOGSKIN-Voice/master/dogskin/mumble/install-mumble.sh | sudo bash</code><button type="button">คัดลอก</button></div></div></li>
-    <li><div><h3>เชื่อมเกมกับเสียง</h3><p>เข้าเกมด้วยบัญชี OP แล้วพิมพ์คำสั่งที่สคริปต์ให้มา ทำครั้งเดียว เช็กได้ด้วย <code>/dogskin:status</code></p>
-      <div class="cmd"><code>/dogskin:setup IP รหัสลับ 9060</code><button type="button">คัดลอก</button></div></div></li>
-    <li><div><h3>แจกลิงก์</h3><p>ไปที่ <a href="admin.html">หน้าแอดมิน</a> ใส่ชื่อเซิร์ฟ ที่อยู่ พอร์ต (เหมือนหน้าเพิ่มเซิร์ฟในมายคราฟ) ได้ลิงก์ + QR เอาไปแปะ Discord หรือโปสเตอร์</p></div></li>
-  </ol>
-</div></section>
-
-<section id="faq"><div class="wrap">
-  <div class="sec-title"><h2>ถาม<em>บ่อย</em></h2></div>
-  <div class="faq">
-    <details><summary>เสียตังไหม</summary><p>แอปฟรี ผู้เล่นไม่ต้องจ่ายอะไร เจ้าของเซิร์ฟจ่ายแค่ค่า VPS</p></details>
-    <details><summary>เครื่องจะแลกไหม</summary><p>เบามาก ใช้เน็ตประมาณ 32 kbps ต่อคนที่พูด RAM ราว 100–200 MB มือถือสเปกต่ำที่เปิดเกมกับแอปในเครื่องเดียวอาจหน่วงนิดหน่อย ลด Render Distance ช่วยได้</p></details>
-    <details><summary>iPhone ใช้ได้ไหม</summary><p>ได้ ใช้แอป Mumblers จาก App Store ฟรี (iOS 17 ขึ้นไป) เซิร์ฟจะส่งเสียงให้เฉพาะคนที่วงไมค์มาถึง ไมค์โลก/กลุ่มใช้ได้ ที่ไม่มีคือเสียงค่อยๆ เบาตามระยะกับเสียงซ้าย-ขวา</p></details>
-    <details><summary>เล่นบน Xbox / PlayStation / Switch ได้ไหม</summary><p>เล่นเกมบนคอนโซลได้ แต่เปิดแอปในมือถือหรือคอมข้างๆ แทน เพราะคอนโซลลงแอปเสริมไม่ได้</p></details>
-    <details><summary>ใช้กับ Realms ได้ไหม</summary><p>ไม่ได้ ต้องเป็นเซิร์ฟ Bedrock Dedicated Server ที่ลงแอดออนได้</p></details>
-    <details><summary>เข้าห้องเสียงแล้วไม่ได้ยินใคร</summary><p>ชื่อใน Mumble ต้องตรงกับชื่อ Xbox ในเกม (ตัวใหญ่ตัวเล็กไม่เป็นไร) และต้องถือไมค์ DOGSKIN เปิดก่อนถึงจะพูดได้ พิมพ์ <code>/dogskin:status</code> ในเกมเพื่อดูว่าแอปเชื่อมแล้วหรือยัง</p></details>
   </div>
 </div></section>
 
