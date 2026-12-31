@@ -1,0 +1,134 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.dogskin.head": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "transitions": [
+            {
+              "talk": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 1 && !q.is_sneaking"
+            },
+            {
+              "talk_sneak": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 1 && q.is_sneaking"
+            },
+            {
+              "world": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 2 && !q.is_sneaking"
+            },
+            {
+              "world_sneak": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 2 && q.is_sneaking"
+            },
+            {
+              "group": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 3 && !q.is_sneaking"
+            },
+            {
+              "group_sneak": "math.floor((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) / 100) == 3 && q.is_sneaking"
+            }
+          ]
+        },
+        "talk": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_talk",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.8 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        },
+        "talk_sneak": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_talk",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.5 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        },
+        "world": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_world",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.8 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        },
+        "world_sneak": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_world",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.5 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        },
+        "group": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_group",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.8 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        },
+        "group_sneak": {
+          "on_entry": [
+            "v.dogskin_spk_last = (q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0);",
+            "v.dogskin_sneak_last = q.is_sneaking;"
+          ],
+          "particle_effects": [
+            {
+              "effect": "dogskin_head_group",
+              "pre_effect_script": "variable.h = math.mod((q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0), 100) / 10 * 1.5 + 0.45;"
+            }
+          ],
+          "transitions": [
+            {
+              "default": "(q.has_property('dogskin:spk') ? q.property('dogskin:spk') : 0) != v.dogskin_spk_last || q.is_sneaking != v.dogskin_sneak_last"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

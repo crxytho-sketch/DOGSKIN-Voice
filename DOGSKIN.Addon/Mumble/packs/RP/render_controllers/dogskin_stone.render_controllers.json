@@ -1,0 +1,38 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.dogskin_stone": {
+   "arrays": {
+    "textures": {
+     "Array.skins": [
+      "Texture.g0",
+      "Texture.g1",
+      "Texture.g2",
+      "Texture.g3",
+      "Texture.g4"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.skins[math.clamp(math.floor(v.g * 4 + 0.5), 0, 4)]"
+   ]
+  },
+  "controller.render.dogskin_stone_halo": {
+   "geometry": "Geometry.halo",
+   "materials": [
+    {
+     "*": "Material.halo"
+    }
+   ],
+   "textures": [
+    "Texture.halo"
+   ]
+  }
+ }
+}

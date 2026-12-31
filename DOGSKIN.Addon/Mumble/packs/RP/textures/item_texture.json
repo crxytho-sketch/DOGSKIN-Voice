@@ -16,6 +16,27 @@
     },
     "dogskin_mic_group_off": {
       "textures": "textures/items/dogskin_mic_group_off"
+    },
+    "dogskin_stone_yellow": {
+      "textures": "textures/items/dogskin_stone_yellow"
+    },
+    "dogskin_stone_blue": {
+      "textures": "textures/items/dogskin_stone_blue"
+    },
+    "dogskin_stone_green": {
+      "textures": "textures/items/dogskin_stone_green"
+    },
+    "dogskin_stone_red": {
+      "textures": "textures/items/dogskin_stone_red"
+    },
+    "dogskin_stone": {
+      "textures": "textures/items/dogskin_stone"
+    },
+    "dogskin_mic_world": {
+      "textures": "textures/items/dogskin_mic_world"
+    },
+    "dogskin_mic_world_off": {
+      "textures": "textures/items/dogskin_mic_world_off"
     }
   }
 }

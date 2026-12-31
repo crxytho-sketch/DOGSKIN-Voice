@@ -1,0 +1,279 @@
+{
+ "format_version": "1.16.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.dogskin.stone_halo",
+    "texture_width": 512,
+    "texture_height": 512,
+    "visible_bounds_width": 4,
+    "visible_bounds_height": 4,
+    "visible_bounds_offset": [
+     0,
+     1.5,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "hold",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "binding": "q.item_slot_to_bone_name(c.item_slot)"
+    },
+    {
+     "name": "halo",
+     "parent": "hold",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -20,
+        1,
+        0
+       ],
+       "size": [
+        40,
+        46,
+        0
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          0,
+          0
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        },
+        "south": {
+         "uv": [
+          0,
+          0
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "glare",
+     "parent": "hold",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -7,
+        14,
+        0
+       ],
+       "size": [
+        14,
+        20,
+        0
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          256,
+          0
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        },
+        "south": {
+         "uv": [
+          256,
+          0
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "aura",
+     "parent": "hold",
+     "pivot": [
+      0,
+      24,
+      0
+     ]
+    },
+    {
+     "name": "aura0",
+     "parent": "aura",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -15,
+        6,
+        0
+       ],
+       "size": [
+        30,
+        36,
+        0
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        },
+        "south": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "aura1",
+     "parent": "aura",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "rotation": [
+      0,
+      60,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -15,
+        6,
+        0
+       ],
+       "size": [
+        30,
+        36,
+        0
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        },
+        "south": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "aura2",
+     "parent": "aura",
+     "pivot": [
+      0,
+      24,
+      0
+     ],
+     "rotation": [
+      0,
+      120,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -15,
+        6,
+        0
+       ],
+       "size": [
+        30,
+        36,
+        0
+       ],
+       "uv": {
+        "north": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        },
+        "south": {
+         "uv": [
+          0,
+          256
+         ],
+         "uv_size": [
+          256,
+          256
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+ "format_version": "1.10.0",
+ "animations": {
+  "animation.dogskin.stone.first_person": {
+   "loop": true,
+   "bones": {
+    "hold": {
+     "position": [
+      "c.item_slot == 'off_hand' ? -16.0 : -4.827",
+      "c.item_slot == 'off_hand' ? 7.6 : -1.351",
+      "c.item_slot == 'off_hand' ? 14.0 : -3.863"
+     ],
+     "rotation": [
+      "c.item_slot == 'off_hand' ? -0.0 : 97.364",
+      "c.item_slot == 'off_hand' ? 0.0 : -61.26",
+      "c.item_slot == 'off_hand' ? 0.0 : 128.426"
+     ]
+    },
+    "stone": {
+     "position": [
+      0,
+      "math.sin(q.life_time * 110) * 0.45",
+      0
+     ],
+     "rotation": [
+      0,
+      "math.mod(q.life_time * 42, 360)",
+      0
+     ],
+     "scale": "0.36 * (1 + 0.035 * v.g * math.sin(q.life_time * 260))"
+    },
+    "halo": {
+     "position": [
+      "c.item_slot == 'off_hand' ? -1.714 : 1.714",
+      -0.857,
+      2.4
+     ],
+     "scale": "c.is_first_person ? 0.36 * v.g * (1 + 0.05 * math.sin(q.life_time * 260)) : 0"
+    },
+    "glare": {
+     "position": [
+      "c.item_slot == 'off_hand' ? 1.571 : -1.571",
+      0.786,
+      -2.2
+     ],
+     "scale": "c.is_first_person ? 0.36 * v.g : 0"
+    },
+    "aura": {
+     "scale": "c.is_first_person ? 0 : 0.36 * v.g * (1 + 0.05 * math.sin(q.life_time * 260))"
+    }
+   }
+  },
+  "animation.dogskin.stone.third_person": {
+   "loop": true,
+   "bones": {
+    "hold": {
+     "position": [
+      "c.item_slot == 'off_hand' ? -0.0 : -0.0",
+      "c.item_slot == 'off_hand' ? -1.065 : -1.065",
+      "c.item_slot == 'off_hand' ? -8.819 : -8.819"
+     ],
+     "rotation": [
+      "c.item_slot == 'off_hand' ? 80.0 : 80.0",
+      "c.item_slot == 'off_hand' ? -0.0 : -0.0",
+      "c.item_slot == 'off_hand' ? 0.0 : 0.0"
+     ]
+    },
+    "stone": {
+     "position": [
+      0,
+      "math.sin(q.life_time * 110) * 0.57",
+      0
+     ],
+     "rotation": [
+      0,
+      "math.mod(q.life_time * 42, 360)",
+      0
+     ],
+     "scale": "0.46 * (1 + 0.035 * v.g * math.sin(q.life_time * 260))"
+    },
+    "halo": {
+     "position": [
+      "c.item_slot == 'off_hand' ? -1.714 : 1.714",
+      -0.857,
+      2.4
+     ],
+     "scale": "c.is_first_person ? 0.46 * v.g * (1 + 0.05 * math.sin(q.life_time * 260)) : 0"
+    },
+    "glare": {
+     "position": [
+      "c.item_slot == 'off_hand' ? 1.571 : -1.571",
+      0.786,
+      -2.2
+     ],
+     "scale": "c.is_first_person ? 0.46 * v.g : 0"
+    },
+    "aura": {
+     "scale": "c.is_first_person ? 0 : 0.46 * v.g * (1 + 0.05 * math.sin(q.life_time * 260))"
+    }
+   }
+  },
+  "animation.dogskin.stone.arm_right": {
+   "loop": true,
+   "bones": {
+    "rightarm": {
+     "rotation": [
+      "v.is_first_person ? 0 : (-80.0 - this)",
+      "v.is_first_person ? 0 : -this",
+      "v.is_first_person ? 0 : -this"
+     ]
+    }
+   }
+  },
+  "animation.dogskin.stone.arm_left": {
+   "loop": true,
+   "bones": {
+    "leftarm": {
+     "rotation": [
+      "v.is_first_person ? 0 : (-80.0 - this)",
+      "v.is_first_person ? 0 : -this",
+      "v.is_first_person ? 0 : -this"
+     ]
+    }
+   }
+  }
+ }
+}

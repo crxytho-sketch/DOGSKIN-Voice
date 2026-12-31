@@ -1,0 +1,49 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:attachable": {
+    "description": {
+      "identifier": "dogskin:stone_yellow",
+      "materials": {
+        "default": "entity_emissive_alpha",
+        "halo": "entity_beam_additive"
+      },
+      "textures": {
+        "default": "textures/entity/dogskin_stone/yellow_0",
+        "halo": "textures/entity/dogskin_stone/yellow_halo",
+        "g0": "textures/entity/dogskin_stone/yellow_0",
+        "g1": "textures/entity/dogskin_stone/yellow_1",
+        "g2": "textures/entity/dogskin_stone/yellow_2",
+        "g3": "textures/entity/dogskin_stone/yellow_3",
+        "g4": "textures/entity/dogskin_stone/yellow_4"
+      },
+      "geometry": {
+        "default": "geometry.dogskin.stone",
+        "halo": "geometry.dogskin.stone_halo"
+      },
+      "animations": {
+        "fp": "animation.dogskin.stone.first_person",
+        "tp": "animation.dogskin.stone.third_person"
+      },
+      "scripts": {
+        "initialize": [
+          "v.g = 0; v.last = -10;"
+        ],
+        "pre_animation": [
+          "t.gap = q.life_time - v.last; v.last = q.life_time; v.g = (t.gap > 0.2 || t.gap < 0) ? 0.9 : math.clamp(((variable.is_enchanted ?? 0) ? 1 : 0), v.g - t.gap * 2.4, v.g + t.gap * 5);"
+        ],
+        "animate": [
+          {
+            "fp": "c.is_first_person == 1.0"
+          },
+          {
+            "tp": "c.is_first_person == 0.0"
+          }
+        ]
+      },
+      "render_controllers": [
+        "controller.render.dogskin_stone",
+        "controller.render.dogskin_stone_halo"
+      ]
+    }
+  }
+}
