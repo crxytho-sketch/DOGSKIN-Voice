@@ -7,8 +7,18 @@
     <string name="ds_duck">ลดเสียงเกมตอนมีคนพูด</string>
     <string name="ds_duck_sum">ให้เสียงเพื่อนไม่จมเสียงเกม (เหมือน Discord)</string>
     <string name="ds_output">ความดังเสียงเพื่อน</string>
-    <string name="ds_output_sum">100% = ปกติ ปรับได้ถึง 300%</string>
+    <string name="ds_output_sum">100% = ปกติ ปรับได้ถึง 500%</string>
+    <string name="ds_level">ช่วยคนพูดเบา</string>
+    <string name="ds_level_sum">คนที่ไมค์เบาจะดังขึ้นเท่าคนอื่นเอง ยังดังเบาตามระยะเหมือนเดิม</string>
+    <string name="ds_speaker_full">เต็มลำโพงเมื่อไม่ใส่หูฟัง</string>
+    <string name="ds_speaker_full_sum">ไม่แยกซ้ายขวาตอนใช้ลำโพงมือถือ เสียงจะไม่ติดอยู่ข้างเดียว ใส่หูฟังแล้วกลับเป็น 3D เอง</string>
+    <string name="ds_mic_button">ปุ่มไมค์ลอยบนเกม</string>
+    <string name="ds_mic_button_sum">แตะเพื่อปิด/เปิดไมค์ทันที ลากไปวางตรงไหนก็ได้ ถ้าตั้งกดเพื่อพูด ให้กดค้างแล้วพูด (แตะ 2 ทีแล้วลากเพื่อย้าย)</string>
     <string name="ds_mic_category">DOGSKIN – ไมค์</string>
+    <string name="ds_mic_button_size">ขนาดปุ่มไมค์ลอย</string>
+    <string name="ds_mic_button_size_sum">52 = ปกติ เล็กสุด 36 ใหญ่สุด 96</string>
+    <string name="ds_mic_button_alpha">ความชัดของปุ่มไมค์ลอย</string>
+    <string name="ds_mic_button_alpha_sum">100% = ชัดปกติ ยิ่งน้อยยิ่งใส ไม่บังเกม</string>
     <string name="ds_noise">ตัดเสียงรบกวน</string>
     <string name="ds_noise_sum">ระดับตัดเสียงพัดลม/แอร์/เสียงรอบตัว: %s (มีผลตอนเชื่อมต่อใหม่)</string>
     <string name="ds_agc">ปรับเสียงไมค์อัตโนมัติ</string>

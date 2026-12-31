@@ -2,6 +2,8 @@
 //   /dogskin:status  (everyone)  is the voice server linked, whose voice app is linked
 // /dogskin:setup <ip> <key> [port] lives in the "DOGSKIN Voice - Mumble Link" pack (dedicated servers only).
 import { CommandPermissionLevel, CustomCommandStatus, Player, system, world } from "@minecraft/server";
+/** Keep in step with the pack manifests and the dogskin.rp / dogskin.style lines in the resource packs' texts. */
+export const DOGSKIN_VERSION = "2.25.0";
 export class DogskinSetup {
     _bridge;
     constructor(_bridge) {
@@ -37,10 +39,28 @@ export class DogskinSetup {
             lines.push("§aเชื่อมแอปแล้ว: §f" + linked.map(p => `${p.name} (${this._bridge.Linked.get(p.name.toLowerCase())})`).join(", "));
         if (not.length && this._bridge.Connected())
             lines.push("§7ยังไม่เชื่อม / ใช้ iPhone: §f" + not.map(p => p.name).join(", "));
+        if (this._bridge.Connected()) {
+            const talking = players.filter(p => this._bridge.Talking.has(p.name.toLowerCase())).map(p => p.name);
+            lines.push(talking.length ? "§aกำลังพูด: §f" + talking.join(", ") : "§7กำลังพูด: §fไม่มี §7(ต้องถือไมค์ที่เปิดอยู่ แล้วพูดใส่แอป)");
+        }
+        const deaf = players.filter(p => p.getDynamicProperty("dogskin:selfDeaf") === true).map(p => p.name);
+        if (deaf.length)
+            lines.push("§7ปิดหูอยู่: §f" + deaf.join(", "));
+        lines.push(`§7แอดออน ${DOGSKIN_VERSION}`);
         const message = lines.join("\n");
         const source = origin.sourceEntity;
-        if (source instanceof Player)
-            system.run(() => source.sendMessage(message));
+        if (source instanceof Player) {
+            // The two resource pack lines are filled in by the player's own game from the packs' language files:
+            // a matching version means the pack is loaded; the raw key (dogskin.rp / dogskin.style) means it is missing.
+            const raw = {
+                rawtext: [
+                    { text: message + "\n§7ไอคอน/HUD: §f" }, { translate: "dogskin.rp" },
+                    { text: "§7  หน้าตาเมนู: §f" }, { translate: "dogskin.style" },
+                    { text: `\n§7(ต้องขึ้น ${DOGSKIN_VERSION} ทั้งสองอัน ถ้าเป็นเลขอื่นหรือตัวอังกฤษ = เครื่องนี้ยังไม่ได้รีซอร์สแพ็กตัวนี้)` },
+                ],
+            };
+            system.run(() => source.sendMessage(raw));
+        }
         return { status: CustomCommandStatus.Success, message: source instanceof Player ? undefined : message };
     }
 }

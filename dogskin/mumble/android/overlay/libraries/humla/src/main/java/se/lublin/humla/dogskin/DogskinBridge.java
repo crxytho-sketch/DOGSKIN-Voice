@@ -117,6 +117,10 @@ public final class DogskinBridge {
         return sStatus;
     }
 
+    public static boolean talking() {
+        return sTalking;
+    }
+
     public static void setTalking(boolean talking) {
         sTalking = talking;
     }

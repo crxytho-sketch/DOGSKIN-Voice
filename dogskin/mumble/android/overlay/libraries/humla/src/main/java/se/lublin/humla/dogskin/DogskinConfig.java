@@ -12,7 +12,13 @@ public final class DogskinConfig {
     public static volatile boolean spatial = true;
     /** Turn other apps (the game) down while someone is talking. */
     public static volatile boolean duck = true;
-    /** Volume of other people, 0..3 (1 = 100 %). */
+    /** Lift people who speak softly (or have a weak mic) to the level of the others, before distance counts. */
+    public static volatile boolean level = true;
+    /** Without headphones: the same sound out of the whole phone speaker, no left / right. */
+    public static volatile boolean speakerFull = true;
+    /** The player's own mic button (floating button, notification, menu): true = nothing leaves this phone. */
+    public static volatile boolean micOff = false;
+    /** Volume of other people, 0..5 (1 = 100 %). */
     public static volatile float outputGain = 1f;
     /** Speex noise suppression in dB (negative), 0 = off. */
     public static volatile int noiseSuppressDb = -30;

@@ -464,7 +464,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
             Log.w(TAG, "DOGSKIN filter: " + t);
         }
         boolean talking = mInputMode.shouldTransmit(frame, frameSize);
-        talking &= !mMuted;
+        talking &= !mMuted && !DogskinConfig.micOff;
         DogskinBridge.setTalking(talking);
 
         if (mTalking ^ talking) {

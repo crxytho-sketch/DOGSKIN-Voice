@@ -1,0 +1,24 @@
+{
+  "format_version": "1.21.20",
+  "minecraft:item": {
+    "description": {
+      "identifier": "dogskin:stone_red",
+      "menu_category": {
+        "category": "none"
+      }
+    },
+    "components": {
+      "minecraft:icon": "dogskin_stone_red",
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": false,
+      "minecraft:allow_off_hand": true,
+      "minecraft:display_name": {
+        "value": "item.dogskin:stone_red.name"
+      },
+      "minecraft:enchantable": {
+        "slot": "all",
+        "value": 1
+      }
+    }
+  }
+}

@@ -29,6 +29,11 @@ public final class DogskinPrefs {
     public static final String SPATIAL = "ds_spatial";
     public static final String DUCK = "ds_duck";
     public static final String OUTPUT = "ds_output";
+    public static final String LEVEL = "ds_level";
+    public static final String SPEAKER = "ds_speaker_full";
+    public static final String MIC_BUTTON = "ds_mic_button";
+    public static final String MIC_SIZE = "ds_mic_button_size";
+    public static final String MIC_ALPHA = "ds_mic_button_alpha";
     public static final String NOISE = "ds_noise";
     public static final String AGC = "ds_agc";
     public static final String HIGHPASS = "ds_highpass";
@@ -90,6 +95,32 @@ public final class DogskinPrefs {
         }
     }
 
+    /** The floating mic button needs "show over other apps": ask once, and again when it is switched on in the settings. */
+    public static void askMicButton(Activity activity, boolean again) {
+        try {
+            final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
+            if (DogskinMicButton.allowed(activity)) return;
+            if (!again && (!prefs.getBoolean(MIC_BUTTON, true) || prefs.getBoolean("ds_mic_button_asked", false))) return;
+            prefs.edit().putBoolean("ds_mic_button_asked", true).apply();
+            new MaterialAlertDialogBuilder(activity)
+                    .setTitle("ปุ่มไมค์ลอยบนเกม")
+                    .setMessage("แตะปุ่มลอยเพื่อปิด/เปิดไมค์ได้ทันทีโดยไม่ต้องออกจากเกม\n\n"
+                            + "ต้องอนุญาตให้ DOGSKIN Voice \"แสดงทับแอปอื่น\" ก่อน แล้วกลับมาที่แอปนี้")
+                    .setPositiveButton("ไปอนุญาต", (d, w) -> {
+                        try {
+                            activity.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + activity.getPackageName())));
+                        } catch (Throwable t) {
+                            Toast.makeText(activity, "เปิดเองได้ที่ ตั้งค่า > แอป > DOGSKIN Voice > แสดงทับแอปอื่น", Toast.LENGTH_LONG).show();
+                        }
+                    })
+                    .setNegativeButton("ไม่ใช้", null)
+                    .show();
+        } catch (Throwable t) {
+            Log.w("DogskinPrefs", "mic button: " + t);
+        }
+    }
+
     public static void load(SharedPreferences p) {
         try {
             loadUnsafe(p);
@@ -101,7 +132,9 @@ public final class DogskinPrefs {
     private static void loadUnsafe(SharedPreferences p) {
         DogskinConfig.spatial = p.getBoolean(SPATIAL, true);
         DogskinConfig.duck = p.getBoolean(DUCK, true);
-        DogskinConfig.outputGain = Math.max(0, Math.min(300, intPref(p, OUTPUT, 100))) / 100f;
+        DogskinConfig.outputGain = Math.max(0, Math.min(500, intPref(p, OUTPUT, 100))) / 100f;
+        DogskinConfig.level = p.getBoolean(LEVEL, true);
+        DogskinConfig.speakerFull = p.getBoolean(SPEAKER, true);
         int noise;
         try {
             noise = Integer.parseInt(p.getString(NOISE, "-25"));
@@ -114,7 +147,7 @@ public final class DogskinPrefs {
         DogskinConfig.gate = Math.max(0, Math.min(100, intPref(p, GATE, 0)));
     }
 
-    private static int intPref(SharedPreferences p, String key, int def) {
+    static int intPref(SharedPreferences p, String key, int def) {
         Object v = p.getAll().get(key);
         if (v instanceof Integer) return (Integer) v;
         if (v instanceof String) {

@@ -1,28 +1,33 @@
 // DOGSKIN Mic.
 //   Pick up the mic (main hand or off hand)      -> your mic switches ON / OFF and stays that way.
 //   Pick up the group mic                         -> only your voice group hears you, anywhere in the world.
-//   Sneak + use the mic, or /dogskin:mic          -> mic menu: range, world mic, player volumes, display, ring colour
+//   Sneak + use the mic, or /dogskin:mic          -> mic menu: range, world mic, deafen, player volumes, display, ring colour
 //   Hold a mic, look at a player, sneak twice     -> how loud you hear that player
 //   Sneak + use the group mic                     -> your group (admins: add / kick / manage)
 //   Group menu item, /dogskin:groups (operators)  -> create and manage voice groups
-// Mic items vanish when dropped, stay on death, come back by themselves when they are gone (/clear, put in a
-// chest) and never pile up as copies. A mic that is gone is switched off.
-// HUD: who is talking at the top-left, a status icon after every name tag,
-// floating speakers (DogskinFloat). Each player picks what they see (DogskinDisplay). No sounds, no chat messages.
+// Mic items vanish when dropped or on death, come back by themselves (switched off) when they are gone (/clear, put
+// in a chest, died) and never pile up as copies. A mic that is gone is switched off.
+// Deafen ("ปิดหู" in the mic menu): hear nobody, both mics off and locked off until you hear again.
+// HUD: who is talking and my status icon (each placed where the player picks), a status icon after every name tag,
+// speakers above talkers' heads (DogskinFloat). Each player picks what they see (DogskinDisplay). No sounds.
 //
 // Voice routing: the mic mode, range and group of every player go to the DOGSKIN Bridge (see Report), the voice
 // apps (Mumble + DOGSKIN plugin on PC, DOGSKIN Voice on Android) decide from that who they hear and how loud.
 import { CommandPermissionLevel, CustomCommandStatus, EquipmentSlot, ItemStack, MolangVariableMap, Player, system, world } from "@minecraft/server";
-import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
+import { ModalFormData } from "@minecraft/server-ui";
 import { DogskinGroups, IsOperator } from "./DogskinGroups";
-import { ForgetDisplay, GetDisplay, HasDisplay, InitDisplay, ListMax, RingEnabled, ShowDisplayForm, ShowIconsForm } from "./DogskinDisplay";
+import { Hud } from "./DogskinHud";
+import { ForgetDisplay, GetDisplay, HasDisplay, InitDisplay, ListFromBottom, ListMax, RingEnabled, ShowDisplayForm, ShowIconsForm } from "./DogskinDisplay";
 import { DogskinFloat } from "./DogskinFloat";
-import { GREEN, T } from "./DogskinUi";
+import { GREEN, RED, KIND, Menu, T, Icon } from "./DogskinUi";
 export const MIC = "dogskin:mic_on";
 export const MIC_OFF = "dogskin:mic_off";
 export const MIC_GROUP = "dogskin:mic_group";
 export const MIC_GROUP_OFF = "dogskin:mic_group_off";
-const MIC_ITEMS = [MIC, MIC_OFF];
+/** The same normal mic while "ไมค์โลก" is chosen: green, with a globe. */
+export const MIC_WORLD = "dogskin:mic_world";
+export const MIC_WORLD_OFF = "dogskin:mic_world_off";
+const MIC_ITEMS = [MIC, MIC_OFF, MIC_WORLD, MIC_WORLD_OFF];
 const GROUP_ITEMS = [MIC_GROUP, MIC_GROUP_OFF];
 const MIC_ON_KEY = "dogskin:micOn"; // player: boolean, the normal mic is switched on
 const GROUP_ON_KEY = "dogskin:groupMicOn"; // player: boolean, the group mic is switched on
@@ -32,6 +37,8 @@ export const ADMIN_DEAFENED_KEY = "dogskin:adminDeafened";
 export const MODE = { off: 0, near: 1, world: 2, group: 3 };
 const RANGE_KEY = "dogskin:micRange"; // player: number, unset = server default
 const WORLD_KEY = "dogskin:micWorld"; // player: boolean, talk to the whole world
+const SELF_DEAF_KEY = "dogskin:selfDeaf"; // player: true = deafened themself (hear nobody, mics stay off)
+const DEAF_PREV_KEY = "dogskin:deafPrev"; // player: JSON {mic, group}, the mics before deafening, put back after
 const COLOR_KEY = "dogskin:ringColor";
 const NICK_KEY = "dogskin:nick"; // player: the name tag set by another add-on (rename item), without our icons
 const GOT_MIC_KEY = "dogskin:gotMic";
@@ -41,9 +48,7 @@ const OLD_DEFAULT_RANGE = 30; // what players from before 2.2 had when they neve
 const MAX_RANGE = 64;
 const PRESETS = [4, 8, 12, 15, 24, 32, 64];
 const NAME_MAX = 20; // visible characters of a name in the talking list
-const HUD_PREFIX = "dskn:";
 const RING_PARTICLE = "dogskin:ring_dot";
-const ICON = "textures/ui/dogskin/menu/";
 const DOUBLE_SNEAK_TICKS = 12; // two sneak presses within 0.6 s
 const LOOK_DISTANCE = 8;
 const G = {
@@ -64,36 +69,34 @@ const COLORS = [
 ];
 const ABOUT = [
     "§lDOGSKIN Voice§r ทำโดยทีม DOGSKIN",
-    "§7ดัดแปลงจาก VoiceCraft (GPL v3) · แอป Android จาก Mumla/Humla (GPL v3) · เสียงผ่าน Mumble (BSD-3)",
+    "ดัดแปลงจาก VoiceCraft (GPL v3) · แอป Android จาก Mumla/Humla (GPL v3) · เสียงผ่าน Mumble (BSD-3)",
     "",
-    "§eข้อมูลที่ใช้§r",
+    "§lข้อมูลที่ใช้§r",
     "ชื่อ Xbox, ตำแหน่ง ทิศที่หัน, สถานะไมค์ กลุ่ม ระดับเสียง และสภาพรอบตัว ใช้คำนวณเสียงแบบสด ๆ ไม่เก็บย้อนหลัง ค่าที่ตั้งเองเก็บไว้ในโลกเกม",
     "ไม่อัดเสียง ไม่ขายหรือส่งข้อมูลให้ใคร เซิร์ฟเสียงจดการเข้า-ออก (ชื่อและ IP) ไว้แก้ปัญหาและกันคนป่วน",
     "",
-    "§eกติกาเสียง§r",
-    "• ห้ามด่า คุกคาม เหยียด หรือพูดลามก",
-    "• ห้ามเปิดเพลงหรือเสียงดังรบกวนคนอื่น",
-    "• จะไลฟ์หรืออัดเสียงที่มีคนอื่นพูด ต้องบอกก่อน",
-    "• ทำผิด แอดมินเตะหรือแบนออกจากห้องเสียงได้",
+    "§lติดต่อ§r ผู้ดูแล DOGSKIN VoiceCraft ทาง Discord",
     "",
-    "§eติดต่อ§r ผู้ดูแล DOGSKIN VoiceCraft ทาง Discord",
-    "",
-    "§7ไม่ใช่ผลิตภัณฑ์ทางการของ Minecraft ไม่ได้รับการรับรองหรือเกี่ยวข้องกับ Mojang หรือ Microsoft",
+    "ไม่ใช่ผลิตภัณฑ์ทางการของ Minecraft ไม่ได้รับการรับรองหรือเกี่ยวข้องกับ Mojang หรือ Microsoft",
 ].join("\n");
 export class DogskinMic {
     _bridge;
     _volume;
     _groups = new DogskinGroups();
-    _hud = new Map();
     _tags = new Map();
     _showRingUntil = new Map();
     _wasHolding = new Map();
+    _deafToldAt = new Map();
     _ready = new Set();
     _sneakAt = new Map();
     _wasSneaking = new Map();
     _talkers = new Map();
     _states = new Map();
+    _scroll = new Map();
+    _usedAt = new Map();
     _tick = 0;
+    /** A short message at the top of the screen (main.js connects it to the crystal's message line). */
+    Note = () => undefined;
     constructor(_bridge, _volume) {
         this._bridge = _bridge;
         this._volume = _volume;
@@ -116,6 +119,8 @@ export class DogskinMic {
                 return;
             if (MIC_ITEMS.includes(id) && player.isSneaking)
                 this.ShowMicMenu(player);
+            else if (MIC_ITEMS.includes(id))
+                this.NextRange(player);
             else if (GROUP_ITEMS.includes(id) && player.isSneaking)
                 void this._groups.ShowMyGroup(player).catch(() => undefined);
             else if (id === GROUP_MENU)
@@ -152,6 +157,8 @@ export class DogskinMic {
             // Every session starts with both mics switched off.
             ev.player.setDynamicProperty(MIC_ON_KEY, false);
             ev.player.setDynamicProperty(GROUP_ON_KEY, false);
+            if (DogskinMic.SelfDeaf(ev.player))
+                ev.player.setDynamicProperty(DEAF_PREV_KEY, undefined);
             const player = ev.player;
             system.runTimeout(() => {
                 try {
@@ -164,18 +171,21 @@ export class DogskinMic {
             }, 60);
         });
         world.afterEvents.playerLeave.subscribe(ev => {
-            this._hud.delete(ev.playerId);
             this._tags.delete(ev.playerId);
             this._showRingUntil.delete(ev.playerId);
             this._wasHolding.delete(ev.playerId);
+            this._deafToldAt.delete(ev.playerId);
             this._ready.delete(ev.playerId);
             this._sneakAt.delete(ev.playerId);
+            this._scroll.delete(ev.playerId);
+            this._usedAt.delete(ev.playerId);
             this._wasSneaking.delete(ev.playerId);
             ForgetDisplay(ev.playerId);
         });
         this._volume.IsTalking = p => this._states.get(p.id)?.talking === true;
         new DogskinFloat(() => this._talkers);
         system.runInterval(() => this.Update(), 2);
+        system.runInterval(() => this.QuickRange(), 1);
     }
     // ---------------------------------------------------------------- join
     OnJoined(player) {
@@ -287,28 +297,23 @@ export class DogskinMic {
         }
     }
     /**
-     * A mic item that stays on death. Not locked with the game's item lock (that draws a yellow mark on the slot):
-     * a dropped mic vanishes (see the entitySpawn handler) and a missing one comes back by itself instead.
+     * A plain mic item. No "keep on death" (that adds a "not lost on death" line to the item) and no game item lock
+     * (that draws a yellow mark on the slot): a dropped mic vanishes (see the entitySpawn handler) and a missing one
+     * comes back by itself, switched off, within a second (also after dying).
      */
     static MakeItem(id) {
-        const item = new ItemStack(id, 1);
-        if (MIC_ITEMS.includes(id) || GROUP_ITEMS.includes(id)) {
-            try {
-                item.keepOnDeath = true;
-            }
-            catch {
-                //Do Nothing
-            }
-        }
-        return item;
+        return new ItemStack(id, 1);
     }
-    /** Already the right kind of mic item (stays on death, no game item lock)? */
+    /**
+     * Already the right kind of mic item (no "keep on death", no game item lock, no custom name)?
+     * Older mic items get swapped, also the renamed ones from 2.2.15.
+     */
     static Locked(item) {
         if (!item)
             return true;
         try {
             const lock = item.lockMode;
-            return item.keepOnDeath === true && (lock === undefined || lock === "none");
+            return item.keepOnDeath !== true && !item.nameTag && (lock === undefined || lock === "none");
         }
         catch {
             return true;
@@ -417,12 +422,22 @@ export class DogskinMic {
         this._wasHolding.set(player.id, now);
         const inGroup = !!this._groups.Of(player.id);
         let changed = false;
+        const deaf = DogskinMic.SelfDeaf(player);
         if (was && now.mic && !was.mic) {
-            player.setDynamicProperty(MIC_ON_KEY, !DogskinMic.MicOn(player));
+            if (deaf)
+                this.TellDeaf(player);
+            player.setDynamicProperty(MIC_ON_KEY, !deaf && !DogskinMic.MicOn(player));
             changed = true;
         }
         if (was && now.group && !was.group) {
-            player.setDynamicProperty(GROUP_ON_KEY, inGroup && !DogskinMic.GroupOn(player));
+            if (deaf)
+                this.TellDeaf(player);
+            player.setDynamicProperty(GROUP_ON_KEY, !deaf && inGroup && !DogskinMic.GroupOn(player));
+            changed = true;
+        }
+        if (deaf && (DogskinMic.MicOn(player) || DogskinMic.GroupOn(player))) {
+            player.setDynamicProperty(MIC_ON_KEY, false);
+            player.setDynamicProperty(GROUP_ON_KEY, false);
             changed = true;
         }
         if (!inGroup && DogskinMic.GroupOn(player)) {
@@ -430,6 +445,45 @@ export class DogskinMic {
             changed = true;
         }
         return changed;
+    }
+    /** Deafened by the player themself (the admin deafen is separate: ADMIN_DEAFENED_KEY). */
+    static SelfDeaf(player) {
+        return player.getDynamicProperty(SELF_DEAF_KEY) === true;
+    }
+    TellDeaf(player) {
+        const now = Date.now();
+        if (now - (this._deafToldAt.get(player.id) ?? 0) < 3000)
+            return;
+        this._deafToldAt.set(player.id, now);
+        player.sendMessage("§cปิดหูอยู่ §7· เปิดหูก่อนถึงจะเปิดไมค์ได้ (เมนูไมค์ → เปิดหู)");
+    }
+    /** "ปิดหู" / "เปิดหู" in the mic menu. Deafening switches both mics off; hearing again puts them back. */
+    ToggleDeaf(player) {
+        if (!DogskinMic.SelfDeaf(player)) {
+            player.setDynamicProperty(DEAF_PREV_KEY, JSON.stringify({ mic: DogskinMic.MicOn(player), group: DogskinMic.GroupOn(player) }));
+            player.setDynamicProperty(MIC_ON_KEY, false);
+            player.setDynamicProperty(GROUP_ON_KEY, false);
+            player.setDynamicProperty(SELF_DEAF_KEY, true);
+            player.sendMessage("§eปิดหูแล้ว §7· ไม่ได้ยินใคร และไมค์ปิดจนกว่าจะเปิดหู");
+            return;
+        }
+        if (player.getDynamicProperty(ADMIN_DEAFENED_KEY) === true) {
+            player.sendMessage("§cแอดมินปิดหูคุณไว้ §7· เปิดหูเองไม่ได้จนกว่าแอดมินจะเปิดให้");
+        }
+        let prev = {};
+        try {
+            const raw = player.getDynamicProperty(DEAF_PREV_KEY);
+            if (typeof raw === "string")
+                prev = JSON.parse(raw);
+        }
+        catch {
+            //Nothing to put back
+        }
+        player.setDynamicProperty(SELF_DEAF_KEY, undefined);
+        player.setDynamicProperty(DEAF_PREV_KEY, undefined);
+        player.setDynamicProperty(MIC_ON_KEY, prev.mic === true);
+        player.setDynamicProperty(GROUP_ON_KEY, prev.group === true && !!this._groups.Of(player.id));
+        player.sendMessage("§aเปิดหูแล้ว");
     }
     static MicOn(player) {
         return player.getDynamicProperty(MIC_ON_KEY) === true;
@@ -443,8 +497,10 @@ export class DogskinMic {
         if (!inv)
             return;
         const want = (id) => {
-            if (MIC_ITEMS.includes(id))
-                return DogskinMic.MicOn(player) ? MIC : MIC_OFF;
+            if (MIC_ITEMS.includes(id)) {
+                const on = DogskinMic.MicOn(player);
+                return DogskinMic.WorldMode(player) ? on ? MIC_WORLD : MIC_WORLD_OFF : on ? MIC : MIC_OFF;
+            }
             if (GROUP_ITEMS.includes(id))
                 return DogskinMic.GroupOn(player) ? MIC_GROUP : MIC_GROUP_OFF;
             return undefined;
@@ -475,6 +531,75 @@ export class DogskinMic {
         if (full)
             for (let i = 0; i < inv.size; i++)
                 fixSlot(i);
+    }
+    // ---------------------------------------------------------------- quick range
+    /** Right click with the normal mic: the next range, after the widest the narrowest again. A held button counts once. */
+    NextRange(player) {
+        const now = system.currentTick, last = this._usedAt.get(player.id) ?? -99;
+        this._usedAt.set(player.id, now);
+        if (now - last <= 5)
+            return;
+        const range = DogskinMic.HearRange(player);
+        // from "ไมค์โลก" the first click only goes back to the own range
+        const to = DogskinMic.WorldMode(player) ? range : PRESETS.find(v => v > range) ?? PRESETS[0];
+        this.SetRange(player, to);
+        this.Told(player, to, "");
+    }
+    Told(player, range, extra) {
+        this.Note(player, `§eวงไมค์ §f${range} บล็อก${extra}`, 1500);
+        player.playSound("random.click", { volume: 0.4, pitch: 0.8 + Math.max(0, PRESETS.indexOf(range)) * 0.12 });
+    }
+    /**
+     * Hold the normal mic in the hand, keep sneaking and turn the mouse wheel (or tap the slot beside it, or the shoulder
+     * buttons): the range goes one step up / down and the hand stays on the mic. Only a move to a slot nearby counts, so a
+     * number key still takes you to another item. Every tick, before the mic could notice that it was put away.
+     */
+    QuickRange() {
+        for (const p of world.getAllPlayers()) {
+            try {
+                const slot = p.selectedSlotIndex, s = this._scroll.get(p.id), now = system.currentTick;
+                if (!p.isSneaking) {
+                    if (s)
+                        this._scroll.delete(p.id);
+                    continue;
+                }
+                if (!s) {
+                    const id = DogskinMic.Container(p)?.getItem(slot)?.typeId;
+                    this._scroll.set(p.id, { base: id && MIC_ITEMS.includes(id) ? slot : -1, last: slot, at: -99 });
+                    continue;
+                }
+                if (s.base < 0 || slot === s.base)
+                    continue;
+                // while the wheel keeps turning, the game counts on from the slot it had, not from the mic
+                const from = now - s.at <= 4 && s.last !== slot ? s.last : s.base;
+                const step = ((slot - from + 13) % 9) - 4;
+                if (Math.abs(step) > 2) {
+                    s.base = -1; // a jump: they want that item
+                    continue;
+                }
+                const id = DogskinMic.Container(p)?.getItem(s.base)?.typeId;
+                if (!id || !MIC_ITEMS.includes(id)) {
+                    s.base = -1;
+                    continue;
+                }
+                p.selectedSlotIndex = s.base;
+                s.last = slot;
+                s.at = now;
+                this.StepRange(p, -step);
+            }
+            catch {
+                //Player is loading / leaving
+            }
+        }
+    }
+    StepRange(player, step) {
+        const now = DogskinMic.HearRange(player);
+        let i = step > 0 ? PRESETS.findIndex(v => v > now) : PRESETS.filter(v => v < now).length - 1;
+        if (i >= 0)
+            i = Math.min(PRESETS.length - 1, Math.max(0, i + step - Math.sign(step)));
+        const to = i < 0 ? now : PRESETS[i];
+        this.SetRange(player, to);
+        this.Told(player, to, i < 0 ? step > 0 ? " §7(กว้างสุด)" : " §7(แคบสุด)" : "");
     }
     // ---------------------------------------------------------------- double sneak -> volume
     OnSneakPress(player) {
@@ -523,74 +648,65 @@ export class DogskinMic {
         return undefined;
     }
     // ---------------------------------------------------------------- menus
+    /** One window, five pages with their names on the left. A click is applied at once and the window closes; nothing has to open again. */
     ShowMicMenu(player) {
-        const range = DogskinMic.HearRange(player);
-        const worldMode = DogskinMic.WorldMode(player);
-        const color = DogskinMic.Color(player);
+        const range = DogskinMic.HearRange(player), worldMode = DogskinMic.WorldMode(player);
+        const color = DogskinMic.Color(player), deaf = DogskinMic.SelfDeaf(player);
         this._showRingUntil.set(player.id, Date.now() + 15_000);
-        const form = new ActionFormData()
-            .title(T("DOGSKIN · ไมค์"))
-            .button(`วงไมค์: ${range} บล็อก`, ICON + "range")
-            .button(`ไมค์โลก: ${worldMode ? "§2เปิด" : "ปิด"}`, ICON + "world")
-            .button(GREEN + "ปรับเสียงผู้เล่น", ICON + "volume_w")
-            .button("การแสดงผล", ICON + "display")
-            .button(`สีวงกลม: ${color.code}${color.name}`, ICON + "palette")
-            .button("ค่าเริ่มต้นของเซิร์ฟ", ICON + "reset")
-            .button("เกี่ยวกับและกติกา", ICON + "info");
-        form.show(player).then(async (res) => {
-            if (res.canceled || res.selection === undefined)
-                return;
-            const back = () => this.ShowMicMenu(player);
-            switch (res.selection) {
-                case 0:
-                    return this.ShowRangeMenu(player);
-                case 1:
-                    player.setDynamicProperty(WORLD_KEY, !worldMode);
-                    this._showRingUntil.set(player.id, Date.now() + 6_000);
-                    return back();
-                case 2:
-                    return this._volume.ShowPlayers(player, back);
-                case 3: {
-                    const r = await ShowDisplayForm(player);
-                    if (r === "icons")
-                        await ShowIconsForm(player);
-                    this._hud.delete(player.id);
-                    this._tags.delete(player.id);
-                    return r === "canceled" ? undefined : back();
-                }
-                case 4:
-                    return this.ShowColorMenu(player);
-                case 5:
-                    player.setDynamicProperty(WORLD_KEY, false);
-                    player.setDynamicProperty(RANGE_KEY, undefined);
-                    this._showRingUntil.set(player.id, Date.now() + 6_000);
-                    return back();
-                case 6: {
-                    const a = await new ActionFormData().title(T("เกี่ยวกับและกติกา")).body(ABOUT).button("ย้อนกลับ", ICON + "back").show(player);
-                    return a.canceled ? undefined : back();
-                }
-            }
-        }).catch(() => undefined);
-    }
-    ShowRangeMenu(player) {
-        const range = DogskinMic.Range(player) ?? DEFAULT_RANGE;
-        const worldMode = DogskinMic.WorldMode(player);
-        const form = new ActionFormData().title(T("วงไมค์"));
-        for (const p of PRESETS)
-            form.button(`${!worldMode && p === range ? "» " : ""}${p} บล็อก`, ICON + "range");
-        form.button("เลือกเอง (แถบเลื่อน)", ICON + "slider").button("ย้อนกลับ", ICON + "back");
-        form.show(player).then(res => {
-            if (res.canceled || res.selection === undefined)
-                return;
-            const s = res.selection;
-            if (s < PRESETS.length) {
-                this.SetRange(player, PRESETS[s]);
-                return this.ShowMicMenu(player);
-            }
-            if (s === PRESETS.length)
-                return this.ShowCustomRange(player);
-            return this.ShowMicMenu(player);
-        }).catch(() => undefined);
+        const menu = new Menu(KIND.mic, "DOGSKIN · ไมค์");
+        const text = (tab, t) => menu.Text(tab, t);
+        const add = (tab, t, icon, run) => menu.Add(tab, t, icon, run);
+        const refresh = () => {
+            Hud.Resync(player.id);
+            this._tags.delete(player.id);
+        };
+        text(1, `ไมค์ของฉัน · ${worldMode ? "ไมค์โลก" : `วง ${range} บล็อก`}`);
+        add(1, `ไมค์โลก: ${worldMode ? "§2เปิด" : "ปิด"}`, Icon("world"), () => {
+            player.setDynamicProperty(WORLD_KEY, !worldMode);
+            this.UpdateItemStates(player, true);
+            this._showRingUntil.set(player.id, Date.now() + 6_000);
+            this.Note(player, worldMode ? "§fปิดไมค์โลกแล้ว" : "§aเปิดไมค์โลกแล้ว");
+        });
+        add(1, deaf ? RED + "ปิดหูอยู่ · กดเพื่อเปิดหู" : "ปิดหู (ไม่ได้ยินใคร)", Icon(deaf ? "hear_w" : "deaf"), () => {
+            this.ToggleDeaf(player);
+            refresh();
+        });
+        add(1, `เสียงคนอื่น: ${this._volume.MasterOf(player)}%`, Icon("volume"), () => this._volume.ShowMaster(player));
+        add(1, "การแสดงผล", Icon("display"), async () => {
+            await ShowDisplayForm(player);
+            refresh();
+        });
+        add(1, "เลือกไอคอนที่แสดง", Icon("st_on"), async () => {
+            await ShowIconsForm(player);
+            refresh();
+        });
+        text(5, "อื่นๆ");
+        add(5, "ค่าเริ่มต้นของเซิร์ฟ", Icon("reset"), () => {
+            player.setDynamicProperty(WORLD_KEY, false);
+            player.setDynamicProperty(RANGE_KEY, undefined);
+            this._showRingUntil.set(player.id, Date.now() + 6_000);
+            this.Note(player, `§eวงไมค์ §f${DEFAULT_RANGE} บล็อก`);
+        });
+        text(5, ABOUT);
+        text(2, "เปลี่ยนเร็ว: ถือไมค์แล้วคลิกขวา");
+        for (const p of PRESETS) {
+            const now = !worldMode && p === range;
+            add(2, now ? `${GREEN}${p} บล็อก (ใช้อยู่)` : `${p} บล็อก`, Icon(now ? "range_w" : "range"), () => {
+                this.SetRange(player, p);
+                this.Note(player, `§eวงไมค์ §f${p} บล็อก`);
+            });
+        }
+        add(2, "เลือกเอง (แถบเลื่อน)", Icon("slider"), () => this.ShowCustomRange(player));
+        const people = this._volume.Rows(player);
+        text(3, `ผู้เล่นออนไลน์ (${people.length - 1})`);
+        for (const r of people)
+            add(3, r.text, r.icon, r.run);
+        text(4, "สีวงกลมของฉัน");
+        COLORS.forEach((c, i) => add(4, `${c.name}${c === color ? "\n§2ใช้อยู่" : ""}`, Icon("c_" + i), () => {
+            player.setDynamicProperty(COLOR_KEY, i);
+            this._showRingUntil.set(player.id, Date.now() + 6_000);
+        }));
+        menu.Show(player).catch(() => undefined);
     }
     ShowCustomRange(player) {
         new ModalFormData()
@@ -604,25 +720,9 @@ export class DogskinMic {
             const value = Math.round(Number(res.formValues.find(v => typeof v === "number")));
             if (Number.isFinite(value) && value >= 1)
                 this.SetRange(player, Math.min(MAX_RANGE, value));
-            this.ShowMicMenu(player);
+            this.Note(player, `§eวงไมค์ §f${DogskinMic.HearRange(player)} บล็อก`);
         })
             .catch(() => undefined);
-    }
-    ShowColorMenu(player) {
-        const cur = DogskinMic.Color(player);
-        const form = new ActionFormData().title(T("สีวงกลม"));
-        for (const c of COLORS)
-            form.button(`${c === cur ? "» " : ""}${c.code}■ §r${c.name}`);
-        form.button("ย้อนกลับ", ICON + "back");
-        form.show(player).then(res => {
-            if (res.canceled || res.selection === undefined)
-                return;
-            if (res.selection < COLORS.length) {
-                player.setDynamicProperty(COLOR_KEY, res.selection);
-                this._showRingUntil.set(player.id, Date.now() + 6_000);
-            }
-            this.ShowMicMenu(player);
-        }).catch(() => undefined);
     }
     SetRange(player, blocks) {
         player.setDynamicProperty(WORLD_KEY, false);
@@ -641,11 +741,16 @@ export class DogskinMic {
         const worldOn = micOn && worldMode;
         const group = DogskinMic.GroupOn(player) && groupId >= 0;
         const channel = group ? "group" : worldOn ? "world" : proximity ? "proximity" : "none";
-        const muted = channel === "none" || player.getDynamicProperty(ADMIN_MUTED_KEY) === true;
+        const selfDeaf = DogskinMic.SelfDeaf(player);
+        const muted = channel === "none" || selfDeaf || player.getDynamicProperty(ADMIN_MUTED_KEY) === true;
         const mode = muted ? MODE.off : channel === "group" ? MODE.group : channel === "world" ? MODE.world : MODE.near;
         const talking = online && !muted && this._bridge.Talking.has(player.name.toLowerCase());
-        const deafened = player.getDynamicProperty(ADMIN_DEAFENED_KEY) === true;
-        return { online, app, mode, channel, proximity, world: worldOn, group, muted, deafened, talking, groupId };
+        const deafened = selfDeaf || player.getDynamicProperty(ADMIN_DEAFENED_KEY) === true;
+        return { online, app, mode, channel, proximity, worldMode, world: worldOn, group, muted, deafened, talking, groupId };
+    }
+    /** Sends everything on the game screen again (after a menu closes). */
+    RefreshHud(id) {
+        Hud.Resync(id);
     }
     /** What the bridge needs to know about this player's mic. */
     Report(player) {
@@ -673,6 +778,7 @@ export class DogskinMic {
                 const st = this.State(p);
                 states.set(p.id, st);
                 talkers.set(p.id, {
+                    kind: DogskinMic.TagKind(st),
                     talking: st.talking, channel: st.channel, groupId: st.groupId, range: DogskinMic.HearRange(p),
                     online: st.online, deafened: st.deafened,
                 });
@@ -817,19 +923,36 @@ export class DogskinMic {
         const lines = names.length > max ? names.slice(0, max) : names;
         if (names.length > max)
             lines.push(`§7+${names.length - max} คน`);
-        const text = lines.join("\n");
-        const last = this._hud.get(viewer.id);
-        const now = Date.now();
-        // Only re-send when something changed (plus a slow refresh), so titles from other add-ons are left alone.
-        if (last && last.text === text && now - last.at < 50_000)
-            return;
-        viewer.onScreenDisplay.setTitle(HUD_PREFIX + lines.join("\n"), {
-            subtitle: HUD_PREFIX,
-            fadeInDuration: 0,
-            stayDuration: 20 * 60,
-            fadeOutDuration: 0,
-        });
-        this._hud.set(viewer.id, { text, at: now });
+        // Bottom corners: the list stacks upwards, so the first name sits nearest the screen edge.
+        if (ListFromBottom(d.listPos))
+            lines.reverse();
+        // The resource pack picks the place from a code right after "dskn:": "L<n>" for the list (title),
+        // "S<n>." for my status icon (subtitle, followed by a texture name in textures/ui/dogskin/).
+        Hud.Set(viewer.id, "L", lines.length ? `L${d.listPos}` + lines.join("\n") : "");
+        // My own status icon: the player picks which statuses it shows (display menu).
+        Hud.Set(viewer.id, "S", d.all && d.hud && d.mine[DogskinMic.StatusKind(st)] ? `S${d.hudPos}.` + DogskinMic.StatusTexture(st) : "");
+    }
+    static StatusKind(st) {
+        if (!st.online)
+            return "offline";
+        if (st.deafened)
+            return "deaf";
+        if (st.muted)
+            return "muted";
+        if (st.channel === "group" || st.channel === "world")
+            return st.channel;
+        return st.talking ? "talk" : "idle";
+    }
+    /** [mic mode]_[talk/idle] or a single icon, as in textures/ui/dogskin/. */
+    static StatusTexture(st) {
+        if (!st.online)
+            return "offline";
+        if (st.deafened)
+            return "deaf";
+        if (st.muted)
+            return st.worldMode ? "world_off" : "muted";
+        const mode = st.channel === "group" ? "group" : st.channel === "world" ? "world" : "on";
+        return `${mode}_${st.talking ? "talk" : "idle"}`;
     }
     DrawRings(players) {
         const now = Date.now();

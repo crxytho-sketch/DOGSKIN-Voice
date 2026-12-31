@@ -8,6 +8,10 @@
 # who it may hear right now and where they stand, so 3D sound, range, groups and world mic all happen in
 # the clients. Mumble user name = Xbox gamertag (case does not matter).
 #
+# Calls (communication crystals): "c" = who I talk to, "cm" = my crystal's mic is off, "sp" = its speaker is on. The two
+# hear each other anywhere at full volume, like the world mic; with the speaker on, people around the holder hear the
+# other one too, from where the holder stands. The voice apps need nothing new for it.
+#
 # Python 3 standard library only. Settings come from environment variables:
 #   DOGSKIN_BRIDGE_PORT  (default 9060)
 #   DOGSKIN_BRIDGE_KEY   or DOGSKIN_BRIDGE_KEYFILE (default /opt/dogskin/bridge-key.txt)
@@ -21,7 +25,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "2.1.0"
+VERSION = "2.24.0"
 PORT = int(os.environ.get("DOGSKIN_BRIDGE_PORT", "9060"))
 KEYFILE = os.environ.get("DOGSKIN_BRIDGE_KEYFILE", "/opt/dogskin/bridge-key.txt")
 # Xbox names (one per line) that may listen to everyone from Mumble without being in the game.
@@ -56,6 +60,40 @@ def load_key():
 KEY = load_key()
 
 
+def in_call(a, aname, b, bname):
+    """Both sides must say that they talk to each other."""
+    return bname in a["c"] and aname in b["c"]
+
+
+def hears(me, lname, o, oname, players):
+    """How `me` hears `o` right now: (mode, position, range), or None."""
+    if in_call(me, lname, o, oname) and not o["cm"]:
+        return MODE_WORLD, o["p"], o["r"]
+    m = o["m"]
+    if m == MODE_WORLD:
+        return m, o["p"], o["r"]
+    if m == MODE_GROUP and me["g"] >= 0 and o["g"] == me["g"]:
+        return m, o["p"], o["r"]
+
+    def far(p):
+        return sum((a - b) ** 2 for a, b in zip(p, me["p"])) ** 0.5
+
+    best = None
+    if m == MODE_NEAR and o["d"] == me["d"] and far(o["p"]) <= o["r"] + RANGE_SLACK:
+        best = (far(o["p"]) / o["r"], (m, o["p"], o["r"]))
+    # out of the speaker of a crystal near me
+    if o["c"] and not o["cm"]:
+        for hname in o["c"]:
+            h = players.get(hname)
+            if (h is None or hname == lname or not h["sp"] or h["d"] != me["d"] or not in_call(h, hname, o, oname)
+                    or far(h["p"]) > h["r"] + RANGE_SLACK):
+                continue
+            loud = far(h["p"]) / h["r"]
+            if best is None or loud < best[0]:
+                best = (loud, (MODE_NEAR, h["p"], h["r"]))
+    return best[1] if best else None
+
+
 class State:
     def __init__(self):
         self.lock = threading.Lock()
@@ -83,6 +121,9 @@ class State:
                     "df": bool(p.get("df", False)),
                     "e": [float(x) for x in (p.get("e") or [0, 0.05, 0])][:3],
                     "v": {norm(k): int(v) for k, v in (p.get("v") or {}).items()},
+                    "c": [norm(x) for x in (p.get("c") or [])][:4],
+                    "sp": bool(p.get("sp", False)),
+                    "cm": bool(p.get("cm", False)),
                 }
             except (KeyError, TypeError, ValueError, IndexError):
                 continue
@@ -117,26 +158,13 @@ class State:
             if me is None:
                 return {"ok": False, "why": "notInGame"}
             others = []
-            mx, my, mz = me["p"]
             for oname, o in self.players.items():
-                if oname == lname:
+                how = None if oname == lname else hears(me, lname, o, oname, self.players)
+                if how is None:
                     continue
-                m = o["m"]
-                if m == MODE_WORLD:
-                    pass
-                elif m == MODE_GROUP:
-                    if me["g"] < 0 or o["g"] != me["g"]:
-                        continue
-                elif m == MODE_NEAR:
-                    if o["d"] != me["d"]:
-                        continue
-                    ox, oy, oz = o["p"]
-                    if (ox - mx) ** 2 + (oy - my) ** 2 + (oz - mz) ** 2 > (o["r"] + RANGE_SLACK) ** 2:
-                        continue
-                else:
-                    continue
-                others.append([o["n"], round(o["p"][0], 2), round(o["p"][1], 2), round(o["p"][2], 2), m,
-                               round(o["r"], 1), [round(x, 3) for x in o["e"]]])
+                m, p, rng = how
+                others.append([o["n"], round(p[0], 2), round(p[1], 2), round(p[2], 2), m,
+                               round(rng, 1), [round(x, 3) for x in o["e"]]])
             age = int((now - self.game_at) * 1000)
             return {
                 "ok": True,
@@ -168,24 +196,14 @@ class State:
             if admins:
                 lines.append("\t".join(["a"] + admins))
             for lname, o in players.items():
-                if o["m"] == MODE_NEAR:
+                # no place for somebody in a call: the other one must hear them from any distance
+                if o["m"] == MODE_NEAR and not any(q in players and in_call(o, lname, players[q], q) for q in o["c"]):
                     lines.append("p\t%s\t%.2f\t%.2f\t%.2f" % (lname, o["p"][0], o["p"][1], o["p"][2]))
             for lname, me in players.items():
                 heard = []
-                mx, my, mz = me["p"]
                 for oname, o in players.items():
-                    if oname == lname or me["df"]:
-                        continue
-                    m = o["m"]
-                    if m == MODE_WORLD:
+                    if oname != lname and not me["df"] and hears(me, lname, o, oname, players):
                         heard.append(oname)
-                    elif m == MODE_GROUP:
-                        if me["g"] >= 0 and o["g"] == me["g"]:
-                            heard.append(oname)
-                    elif m == MODE_NEAR and o["d"] == me["d"]:
-                        ox, oy, oz = o["p"]
-                        if (ox - mx) ** 2 + (oy - my) ** 2 + (oz - mz) ** 2 <= (o["r"] + RANGE_SLACK) ** 2:
-                            heard.append(oname)
                 lines.append("\t".join(["h", lname] + heard))
             return "\n".join(lines) + "\n"
 

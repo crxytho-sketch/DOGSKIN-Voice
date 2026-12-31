@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.0.2"
-VERSION_CODE = 20002
+VERSION_NAME = "2.25.0"
+VERSION_CODE = 22500
 
 
 def patch(path: Path, pairs, count=1):
@@ -95,7 +95,65 @@ def main(root: Path):
     # 6b. show the details of a crash on the next start
     patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
         ("        setContentView(R.layout.activity_main);\n",
-         "        setContentView(R.layout.activity_main);\n        se.lublin.mumla.DogskinPrefs.showLastCrash(this);\n"),
+         "        setContentView(R.layout.activity_main);\n        se.lublin.mumla.DogskinPrefs.showLastCrash(this);\n"
+         "        se.lublin.mumla.DogskinPrefs.askMicButton(this, false);\n"),
+        ("    protected void onResume() {\n        super.onResume();\n",
+         "    protected void onResume() {\n        super.onResume();\n        se.lublin.mumla.DogskinMicButton.refreshCurrent();\n"),
+    ])
+
+    # 6c. mic buttons: the floating one over the game, and the app's own ones, which switch the same thing
+    service = app / "src/main/java/se/lublin/mumla/service/MumlaService.java"
+    patch(service, [
+        ("    private BroadcastReceiver mTalkReceiver;\n",
+         "    private BroadcastReceiver mTalkReceiver;\n"
+         "    /** DOGSKIN: the floating mic button. */\n"
+         "    private se.lublin.mumla.DogskinMicButton mMicButton;\n"),
+        ("        mTalkReceiver = new TalkBroadcastReceiver(this);\n",
+         "        mTalkReceiver = new TalkBroadcastReceiver(this);\n"
+         "        mMicButton = new se.lublin.mumla.DogskinMicButton(this, new se.lublin.mumla.DogskinMicButton.Host() {\n"
+         "            @Override\n"
+         "            public boolean connected() {\n"
+         "                return isConnectionEstablished();\n"
+         "            }\n\n"
+         "            @Override\n"
+         "            public boolean muted() {\n"
+         "                try {\n"
+         "                    IUser me = getSessionUser();\n"
+         "                    return me == null || me.isSelfMuted() || me.isMuted() || me.isSuppressed();\n"
+         "                } catch (RuntimeException e) {\n"
+         "                    return true;\n"
+         "                }\n"
+         "            }\n\n"
+         "            @Override\n"
+         "            public void toggle() {\n"
+         "                onMuteToggled();\n"
+         "            }\n\n"
+         "            @Override\n"
+         "            public boolean pushToTalk() {\n"
+         "                return mSettings.getHumlaInputMethod() == Constants.TRANSMIT_PUSH_TO_TALK;\n"
+         "            }\n\n"
+         "            @Override\n"
+         "            public void talk(boolean on) {\n"
+         "                if (isConnectionEstablished()) setTalkingState(on);\n"
+         "            }\n"
+         "        });\n"),
+        ("        if (mSettings.isHotCornerEnabled()) {\n            mHotCorner.setShown(true);\n        }\n",
+         "        mMicButton.refresh();\n"
+         "        if (mSettings.isHotCornerEnabled()) {\n            mHotCorner.setShown(true);\n        }\n"),
+        ("        mHotCorner.setShown(false);\n", "        mHotCorner.setShown(false);\n        mMicButton.hide();\n"),
+        ("        unregisterObserver(mObserver);\n        if(mTTS != null) mTTS.shutdown();\n",
+         "        unregisterObserver(mObserver);\n        mMicButton.hide();\n        if(mTTS != null) mTTS.shutdown();\n"),
+        ("            case Settings.PREF_INPUT_METHOD:\n",
+         "            case se.lublin.mumla.DogskinPrefs.MIC_BUTTON:\n                mMicButton.refresh();\n                break;\n"
+         "            case se.lublin.mumla.DogskinPrefs.MIC_SIZE:\n"
+         "            case se.lublin.mumla.DogskinPrefs.MIC_ALPHA:\n                mMicButton.restyle();\n                break;\n"
+         "            case Settings.PREF_INPUT_METHOD:\n"),
+        ("            boolean muted = !user.isSelfMuted();\n",
+         "            boolean muted = se.lublin.humla.dogskin.DogskinMic.press(user.isSelfMuted());\n"),
+    ])
+    patch(app / "src/main/java/se/lublin/mumla/channel/ChannelListFragment.java", [
+        ("                boolean muted = !self.isSelfMuted();\n",
+         "                boolean muted = se.lublin.humla.dogskin.DogskinMic.press(self.isSelfMuted());\n"),
     ])
 
     # 7. DOGSKIN settings at the top of the audio screen
@@ -106,10 +164,22 @@ def main(root: Path):
         <CheckBoxPreference android:key="ds_duck" android:defaultValue="true"
             android:title="@string/ds_duck" android:summary="@string/ds_duck_sum" app:iconSpaceReserved="false"/>
         <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_output" android:defaultValue="100"
-            app:max="300" android:text="%" android:title="@string/ds_output" android:summary="@string/ds_output_sum"
+            app:max="500" android:text="%" android:title="@string/ds_output" android:summary="@string/ds_output_sum"
             app:iconSpaceReserved="false"/>
+        <CheckBoxPreference android:key="ds_level" android:defaultValue="true"
+            android:title="@string/ds_level" android:summary="@string/ds_level_sum" app:iconSpaceReserved="false"/>
+        <CheckBoxPreference android:key="ds_speaker_full" android:defaultValue="true"
+            android:title="@string/ds_speaker_full" android:summary="@string/ds_speaker_full_sum" app:iconSpaceReserved="false"/>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/ds_mic_category" app:iconSpaceReserved="false">
+        <CheckBoxPreference android:key="ds_mic_button" android:defaultValue="true"
+            android:title="@string/ds_mic_button" android:summary="@string/ds_mic_button_sum" app:iconSpaceReserved="false"/>
+        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_mic_button_size" android:defaultValue="52"
+            app:min="36" app:max="96" android:text="" android:title="@string/ds_mic_button_size"
+            android:summary="@string/ds_mic_button_size_sum" android:dependency="ds_mic_button" app:iconSpaceReserved="false"/>
+        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_mic_button_alpha" android:defaultValue="100"
+            app:min="20" app:max="100" android:text="%" android:title="@string/ds_mic_button_alpha"
+            android:summary="@string/ds_mic_button_alpha_sum" android:dependency="ds_mic_button" app:iconSpaceReserved="false"/>
         <ListPreference android:key="ds_noise" android:defaultValue="-25"
             android:entries="@array/ds_noise_names" android:entryValues="@array/ds_noise_values"
             android:title="@string/ds_noise" android:summary="@string/ds_noise_sum" app:iconSpaceReserved="false"/>
@@ -142,6 +212,13 @@ def main(root: Path):
         if (about != null) {
             about.setOnPreferenceClickListener(p -> {
                 se.lublin.mumla.DogskinPrefs.showAbout(requireContext());
+                return true;
+            });
+        }
+        androidx.preference.Preference micButton = findPreference(se.lublin.mumla.DogskinPrefs.MIC_BUTTON);
+        if (micButton != null) {
+            micButton.setOnPreferenceChangeListener((p, on) -> {
+                if (Boolean.TRUE.equals(on)) se.lublin.mumla.DogskinPrefs.askMicButton(requireActivity(), true);
                 return true;
             });
         }

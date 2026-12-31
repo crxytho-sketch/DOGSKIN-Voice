@@ -6,6 +6,9 @@
  * and scaled by your personal volume for that player. Whole-world and group mic voices play at full volume in
  * the middle. Without bridge data every voice plays normally (plain Mumble).
  *
+ * Soft voices are lifted first (Leveler), and a limiter instead of a clipper keeps loud ones clean, so "louder" in the
+ * settings really is louder. On the phone's own speaker everything plays in the middle.
+ *
  * GPL-3.0 (part of DOGSKIN Voice, based on Mumla / Humla).
  */
 package se.lublin.humla.audio;
@@ -28,10 +31,48 @@ public class SpatialMixer {
         float lowPass;
         float[] echo;
         int echoPos;
+        final Leveler leveler = new Leveler();
+    }
+
+    /** Slowly brings the speech of one person to the usual level. Only lifts, never touches silence or noise. */
+    static final class Leveler {
+        static final float TARGET = 0.11f, SPEECH = 0.004f, MOST = 8f;
+        private float power, gain = 1f;
+
+        /** Gains for the start and the end of this block. */
+        void next(float[] in, int n, boolean on, float[] fromTo) {
+            fromTo[0] = gain;
+            float want = 1f;
+            if (on) {
+                double sum = 0;
+                for (int i = 0; i < n; i++) sum += in[i] * in[i];
+                float p = (float) (sum / Math.max(1, n));
+                float sec = n / (float) AudioHandler.SAMPLE_RATE;
+                if (p > SPEECH * SPEECH) {
+                    // follows a louder voice quickly, a softer one slowly
+                    float t = p > power ? 0.15f : 1.2f;
+                    power = power == 0f ? p : power + (p - power) * (1f - (float) Math.exp(-sec / t));
+                }
+                if (power > 0f) want = Math.max(1f, Math.min(MOST, TARGET / (float) Math.sqrt(power)));
+                float up = (float) Math.pow(4.0, sec), down = (float) Math.pow(0.001, sec); // +12 dB / -60 dB a second
+                want = Math.max(gain * down, Math.min(gain * up, want));
+            }
+            gain = want;
+            fromTo[1] = gain;
+        }
     }
 
     private final Map<Integer, Voice> mVoices = new HashMap<>();
     private float[] mMix = new float[0];
+    private volatile boolean mMono;
+    private float mPeak = LIMIT;
+    private final float[] mLevel = new float[2];
+    private static final float LIMIT = 0.95f;
+
+    /** Out of the phone's own speaker: no left / right. */
+    public void setMono(boolean mono) {
+        mMono = mono;
+    }
 
     /** Target gains for one speaker: [left, right, muffle, echoFactor, echoDelaySeconds]. */
     static float[] gains(String name, DogskinBridge.Snapshot s, boolean spatial) {
@@ -73,7 +114,7 @@ public class SpatialMixer {
             }
         }
         Integer pct = s.volumes.get(name);
-        if (pct != null) level *= Math.max(0, Math.min(200, pct)) / 100f;
+        if (pct != null) level *= Math.max(0, Math.min(500, pct)) / 100f;
         g[0] *= level;
         g[1] *= level;
         return g;
@@ -87,7 +128,7 @@ public class SpatialMixer {
         if (mMix.length < frames * 2) mMix = new float[frames * 2];
         java.util.Arrays.fill(mMix, 0, frames * 2, 0f);
         DogskinBridge.Snapshot snap = DogskinBridge.snapshot();
-        boolean spatial = DogskinConfig.spatial;
+        boolean spatial = DogskinConfig.spatial && !mMono;
         float master = DogskinConfig.outputGain;
         Set<Integer> alive = new HashSet<>();
 
@@ -109,6 +150,8 @@ public class SpatialMixer {
 
             float[] in = result.getSamples();
             int n = Math.min(frames, result.getNumSamples());
+            v.leveler.next(in, n, DogskinConfig.level, mLevel);
+            float lift = mLevel[0], liftStep = (mLevel[1] - mLevel[0]) / Math.max(1, n);
             float muffle = g[2], echoF = g[3];
             int delay = (int) (g[4] * AudioHandler.SAMPLE_RATE);
             float a = (float) (1.0 - Math.exp(-2.0 * Math.PI * 700.0 / AudioHandler.SAMPLE_RATE));
@@ -121,7 +164,7 @@ public class SpatialMixer {
             if (delay >= ECHO_MAX) delay = ECHO_MAX - 1;
 
             for (int i = 0; i < n; i++) {
-                float x = in[i];
+                float x = in[i] * (lift + liftStep * i);
                 if (muffle > 0.01f) {
                     v.lowPass += a * (x - v.lowPass);
                     x = x + muffle * (v.lowPass - x);
@@ -141,12 +184,17 @@ public class SpatialMixer {
         }
         mVoices.keySet().retainAll(alive);
 
-        for (int i = 0; i < frames * 2; i++) {
-            float x = mMix[i] * master;
-            // soft clip above 0.8 instead of hard clipping
-            if (x > 0.8f) x = 0.8f + 0.2f * (float) Math.tanh((x - 0.8f) / 0.2f);
-            else if (x < -0.8f) x = -0.8f + 0.2f * (float) Math.tanh((x + 0.8f) / 0.2f);
-            out[i] = (short) (x * Short.MAX_VALUE);
+        // limiter: turns the whole mix down for as long as it is too loud, both sides alike
+        final float release = (float) Math.exp(-1.0 / (0.12 * AudioHandler.SAMPLE_RATE));
+        float peak = mPeak;
+        for (int i = 0; i < frames; i++) {
+            float l = mMix[2 * i] * master, r = mMix[2 * i + 1] * master;
+            float now = Math.max(Math.abs(l), Math.abs(r));
+            peak = Math.max(now, LIMIT + (peak - LIMIT) * release);
+            float g = LIMIT / Math.max(LIMIT, peak);
+            out[2 * i] = (short) (l * g * Short.MAX_VALUE);
+            out[2 * i + 1] = (short) (r * g * Short.MAX_VALUE);
         }
+        mPeak = peak;
     }
 }

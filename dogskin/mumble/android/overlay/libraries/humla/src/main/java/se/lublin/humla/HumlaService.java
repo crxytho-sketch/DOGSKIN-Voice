@@ -1131,6 +1131,8 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
 
     @Override
     public void setSelfMuteDeafState(boolean mute, boolean deaf) {
+        // DOGSKIN: the mic button of the app and the mic item in the game both have to be on
+        mute = mute || se.lublin.humla.dogskin.DogskinMic.mustMute();
         Mumble.UserState.Builder usb = Mumble.UserState.newBuilder();
         usb.setSelfMute(mute);
         usb.setSelfDeaf(deaf);

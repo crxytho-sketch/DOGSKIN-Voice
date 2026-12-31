@@ -6,11 +6,12 @@
 //  - Members talk to the group with the group mic item; the group hears them anywhere in the world.
 //  - A player is in at most one group. Up to 8 groups (one voice-server bitmask bit each).
 import { world } from "@minecraft/server";
-import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
-import { GREEN, RED, T } from "./DogskinUi";
+import { ModalFormData } from "@minecraft/server-ui";
+import { GREEN, RED, KIND, Menu, T, Icon } from "./DogskinUi";
+import { SetName } from "./DogskinVolume";
 const STORE_KEY = "dogskin:groups";
 const MAX_GROUPS = 8;
-const ICON = "textures/ui/dogskin/menu/";
+const Short = (t, max = 14) => t.length > max ? t.slice(0, max - 1) + "…" : t;
 export function GroupBit(group) {
     return 0x0100 << group.id;
 }
@@ -101,36 +102,66 @@ export class DogskinGroups {
         const online = world.getAllPlayers().find(p => p.id === playerId);
         return online?.name ?? group.names[playerId] ?? "?";
     }
+    /** The name a player set for themself, without colours; "" = only the gamertag. */
+    static Nick(player) {
+        return SetName(player).replace(/§./g, "").trim();
+    }
+    /** The set name of a member, remembered for when they are offline. */
+    static NickOf(group, playerId) {
+        const online = world.getAllPlayers().find(p => p.id === playerId);
+        return online ? DogskinGroups.Nick(online) : group.nicks?.[playerId] ?? "";
+    }
+    /** Two lines for a button: the set name, then the gamertag and a remark. */
+    static Lines(nick, name, more = "") {
+        const small = [nick ? name : "", more].filter(t => t).join(" · ");
+        return (nick || name) + (small ? "\n§8" + small : "");
+    }
+    /** Remembers the set names of the members who are online now. */
+    KeepNicks(group) {
+        const nicks = {};
+        for (const m of group.members) {
+            const n = DogskinGroups.NickOf(group, m);
+            if (n)
+                nicks[m] = n;
+        }
+        if (JSON.stringify(nicks) === JSON.stringify(group.nicks ?? {}))
+            return;
+        group.nicks = nicks;
+        this.Save();
+    }
     // ---------------------------------------------------------------- menus
     static Members(group) {
-        return group.members.map(m => `${m === group.leader ? "§e★ " : "§f• "}${DogskinGroups.NameOf(group, m)}`).join("\n");
+        return group.members.map(m => {
+            const nick = DogskinGroups.NickOf(group, m), name = DogskinGroups.NameOf(group, m);
+            return (m === group.leader ? "§6★ §r" : "• ") + (nick ? `${nick}\n   (${name})` : name);
+        }).join("\n");
     }
     /** Operator menu: list groups, create a group. */
     async ShowMainMenu(player) {
         if (!IsOperator(player))
             return this.ShowMyGroup(player);
-        const groups = this.All();
-        const form = new ActionFormData().title(T("กลุ่มเสียง"));
+        const groups = this.All(), room = groups.length < MAX_GROUPS;
+        const menu = new Menu(KIND.groups, "กลุ่มเสียง").Text(1, groups.length ? `กลุ่มทั้งหมด (${groups.length})` : "ยังไม่มีกลุ่ม");
         for (const g of groups)
-            form.button(`${g.name}\n§8${g.members.length} คน · หัวหน้า ${DogskinGroups.NameOf(g, g.leader)}`, ICON + "group");
-        if (groups.length < MAX_GROUPS)
-            form.button(GREEN + "สร้างกลุ่มใหม่", ICON + "plus_w");
-        const res = await form.show(player);
-        if (res.canceled || res.selection === undefined)
-            return;
-        if (res.selection < groups.length)
-            return this.ShowGroup(player, groups[res.selection]);
-        if (groups.length >= MAX_GROUPS)
-            return;
+            menu.Add(1, `${g.name}\n§8${g.members.length} คน · หัวหน้า ${Short(DogskinGroups.NickOf(g, g.leader) || DogskinGroups.NameOf(g, g.leader))}`, Icon("group"), () => this.ShowGroup(player, g));
+        if (room)
+            menu.Add(1, GREEN + "สร้างกลุ่มใหม่", Icon("plus_w"), () => this.ShowCreate(player));
+        menu.Text(2, room ? `สร้างได้อีก ${MAX_GROUPS - groups.length} กลุ่ม` : `ครบ ${MAX_GROUPS} กลุ่มแล้ว\nลบกลุ่มเก่าก่อนถึงจะสร้างใหม่ได้`);
+        if (room)
+            menu.Add(2, GREEN + "สร้างกลุ่มใหม่", Icon("plus_w"), () => this.ShowCreate(player));
+        return menu.Show(player);
+    }
+    async ShowCreate(player) {
+        const count = this.All().length;
         const nameRes = await new ModalFormData()
             .title(T("สร้างกลุ่มเสียง"))
-            .textField("ชื่อกลุ่ม", "เช่น ทีมแดง", { defaultValue: `กลุ่ม ${groups.length + 1}` })
+            .textField("ชื่อกลุ่ม", "เช่น ทีมแดง", { defaultValue: `กลุ่ม ${count + 1}` })
             .submitButton("สร้างกลุ่ม")
             .show(player);
         if (nameRes.canceled || !nameRes.formValues)
             return this.ShowMainMenu(player);
         const typed = nameRes.formValues.find(v => typeof v === "string");
-        const name = String(typed ?? "").trim().slice(0, 24) || `กลุ่ม ${groups.length + 1}`;
+        const name = String(typed ?? "").trim().slice(0, 24) || `กลุ่ม ${count + 1}`;
         const created = this.Create(player, name);
         if (created)
             await this.ShowGroup(player, created);
@@ -141,93 +172,66 @@ export class DogskinGroups {
         if (!group) {
             if (IsOperator(player))
                 return this.ShowMainMenu(player);
-            await new ActionFormData().title(T("กลุ่มเสียง")).body("คุณยังไม่ได้อยู่ในกลุ่มเสียง").button("ปิด", ICON + "back").show(player);
-            return;
+            return new Menu(KIND.mine, "กลุ่มเสียง").Text(1, "คุณยังไม่ได้อยู่ในกลุ่มเสียง").Text(2, "คุณยังไม่ได้อยู่ในกลุ่มเสียง")
+                .Add(1, "ปิด", Icon("back"), () => undefined).Show(player);
         }
         if (this.CanManage(player, group))
             return this.ShowGroup(player, group);
-        const res = await new ActionFormData()
-            .title(T(group.name))
-            .body(`สมาชิก (${group.members.length})\n${DogskinGroups.Members(group)}`)
-            .button(RED + "ออกจากกลุ่ม", ICON + "leave_w")
-            .button("ปิด", ICON + "back")
-            .show(player);
-        if (!res.canceled && res.selection === 0)
-            this.Kick(group, player.id);
+        this.KeepNicks(group);
+        return new Menu(KIND.mine, group.name)
+            .Text(1, `สมาชิก (${group.members.length})\n${DogskinGroups.Members(group)}`)
+            .Text(2, `ออกจาก ${group.name}?\nจะคุยกับกลุ่มนี้ไม่ได้อีก`)
+            .Add(2, RED + "ออกจากกลุ่ม", Icon("leave_w"), () => this.Kick(group, player.id))
+            .Show(player);
     }
+    /** One group, five pages: members, add, kick, leader, delete. */
     async ShowGroup(player, group) {
         const live = this.All().find(g => g.id === group.id);
         if (!live || !this.CanManage(player, live))
             return;
-        const res = await new ActionFormData()
-            .title(T(live.name))
-            .body(`สมาชิก (${live.members.length})\n${DogskinGroups.Members(live)}`)
-            .button("ดึงคนเข้ากลุ่ม", ICON + "plus")
-            .button("เตะออกจากกลุ่ม", ICON + "minus")
-            .button("ตั้งหัวหน้ากลุ่ม", ICON + "star")
-            .button(RED + "ลบกลุ่ม", ICON + "trash_w")
-            .button("ย้อนกลับ", ICON + "back")
-            .show(player);
-        if (res.canceled || res.selection === undefined)
-            return;
-        switch (res.selection) {
-            case 0: {
-                const candidates = world.getAllPlayers().filter(p => !live.members.includes(p.id));
-                const pick = new ActionFormData().title(T("ดึงใครเข้ากลุ่ม"));
-                for (const c of candidates) {
-                    const other = this.Of(c.id);
-                    pick.button(other ? `${c.name}\n§8ตอนนี้อยู่ ${other.name}` : c.name, ICON + "person");
-                }
-                pick.button("ย้อนกลับ", ICON + "back");
-                const r = await pick.show(player);
-                if (r.canceled)
-                    return;
-                if (r.selection !== undefined && r.selection < candidates.length)
-                    this.Add(live, candidates[r.selection]);
-                return this.ShowGroup(player, live);
-            }
-            case 1: {
-                const others = [...live.members];
-                const pick = new ActionFormData().title(T("เตะใครออก"));
-                for (const m of others)
-                    pick.button(DogskinGroups.NameOf(live, m), ICON + "person");
-                pick.button("ย้อนกลับ", ICON + "back");
-                const r = await pick.show(player);
-                if (r.canceled)
-                    return;
-                if (r.selection !== undefined && r.selection < others.length)
-                    this.Kick(live, others[r.selection]);
-                return this.All().some(g => g.id === live.id) ? this.ShowGroup(player, live) : this.ShowMainMenu(player);
-            }
-            case 2: {
-                const pick = new ActionFormData().title(T("ใครเป็นหัวหน้า"));
-                for (const m of live.members) {
-                    const lead = m === live.leader;
-                    pick.button(`${lead ? "» " : ""}${DogskinGroups.NameOf(live, m)}`, ICON + (lead ? "star" : "person"));
-                }
-                pick.button("ย้อนกลับ", ICON + "back");
-                const r = await pick.show(player);
-                if (r.canceled)
-                    return;
-                if (r.selection !== undefined && r.selection < live.members.length) {
-                    live.leader = live.members[r.selection];
+        this.KeepNicks(live);
+        const again = () => this.All().some(g => g.id === live.id) ? this.ShowGroup(player, live) : this.ShowMainMenu(player);
+        const others = world.getAllPlayers().filter(p => !live.members.includes(p.id));
+        const menu = new Menu(KIND.group, live.name)
+            .Text(1, `สมาชิก (${live.members.length})\n${DogskinGroups.Members(live)}`)
+            .Add(1, "ดูกลุ่มทั้งหมด", Icon("back"), () => this.ShowMainMenu(player));
+        if (live.members.includes(player.id))
+            menu.Add(1, RED + (live.members.length > 1 ? "ออกจากกลุ่ม" : "ออกจากกลุ่ม\n(คนสุดท้าย กลุ่มจะหายไป)"), Icon("leave_w"), () => {
+                this.Kick(live, player.id);
+                return this.ShowMainMenu(player);
+            });
+        menu.Text(2, others.length ? "กดชื่อเพื่อดึงเข้ากลุ่ม" : "ทุกคนที่ออนไลน์อยู่ในกลุ่มนี้แล้ว");
+        for (const c of others) {
+            const now = this.Of(c.id);
+            menu.Add(2, DogskinGroups.Lines(DogskinGroups.Nick(c), c.name, now ? `อยู่ ${Short(now.name, 12)}` : ""), Icon("person"), () => {
+                if (c.isValid)
+                    this.Add(live, c);
+                return again();
+            });
+        }
+        menu.Text(3, "กดชื่อเพื่อเตะออกจากกลุ่ม");
+        for (const m of live.members)
+            menu.Add(3, DogskinGroups.Lines(DogskinGroups.NickOf(live, m), DogskinGroups.NameOf(live, m)), Icon("person"), () => {
+                this.Kick(live, m);
+                return again();
+            });
+        menu.Text(4, "กดชื่อเพื่อตั้งเป็นหัวหน้า");
+        for (const m of live.members) {
+            const lead = m === live.leader;
+            menu.Add(4, DogskinGroups.Lines(DogskinGroups.NickOf(live, m), DogskinGroups.NameOf(live, m), lead ? "หัวหน้า" : ""), Icon(lead ? "star" : "person"), () => {
+                const g = this.All().find(x => x.id === live.id);
+                if (g?.members.includes(m)) {
+                    g.leader = m;
                     this.Save();
                 }
-                return this.ShowGroup(player, live);
-            }
-            case 3: {
-                const confirm = await new ActionFormData().title(T(`ลบ ${live.name}?`))
-                    .button(RED + "ลบเลย", ICON + "trash_w").button("ยกเลิก", ICON + "back").show(player);
-                if (confirm.canceled)
-                    return;
-                if (confirm.selection === 0) {
-                    this.Delete(live);
-                    return this.ShowMainMenu(player);
-                }
-                return this.ShowGroup(player, live);
-            }
-            case 4:
-                return this.ShowMainMenu(player);
+                return again();
+            });
         }
+        menu.Text(5, `ลบ ${live.name}?\nทุกคนจะหลุดจากกลุ่มนี้`)
+            .Add(5, RED + "ลบกลุ่มนี้", Icon("trash_w"), () => {
+                this.Delete(live);
+                return this.ShowMainMenu(player);
+            });
+        return menu.Show(player);
     }
 }

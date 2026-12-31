@@ -1,3 +1,5 @@
 {
-  "ui_defs": [ "ui/dogskin_form.json" ]
+  "ui_defs": [
+    "ui/dogskin_form.json"
+  ]
 }

@@ -6,7 +6,7 @@
  *    stands relative to where you look, the far ear a little later and duller, quieter and duller from behind,
  *  - fades every voice by distance and the speaker's range, lets you hear the whole-world mic anywhere and
  *    your group's mic only in your group, silences people whose mic item is off,
- *  - applies your personal volumes (0-200 %, set in game by tapping a player), room echo and the
+ *  - applies your personal volumes (0-500 %, set in game by tapping a player), room echo and the
  *    under-water muffle,
  *  - mutes your Mumble mic while your mic item is off and tells the add-on when you talk.
  *
@@ -971,7 +971,7 @@ static void compute_targets(Voice *v, mumble_userid_t id, float sr) {
 	}
 	for (i = 0; i < S.nVols; i++)
 		if (!strcmp(S.vols[i].name, name)) {
-			int pct = S.vols[i].pct < 0 ? 0 : (S.vols[i].pct > 200 ? 200 : S.vols[i].pct);
+			int pct = S.vols[i].pct < 0 ? 0 : (S.vols[i].pct > 500 ? 500 : S.vols[i].pct);
 			level *= (float) pct / 100.0f;
 			break;
 		}

@@ -109,6 +109,77 @@ system.runInterval(() => {
         Status({ ok: false, cfg: true, err: `${e}` });
     });
 }, 2);
+// ---------------------------------------------------------------- pictures from a link (2.8.0)
+//   main -> link  "dogskin:imgq" {id, ...}   link -> main  "dogskin:imgr" {id, ok, px | why}
+const imgParts = new Parts();
+const imgQueue = [];
+let imgBusy = false;
+let imgSeq = 0;
+function ImgReply(obj) {
+    imgSeq = (imgSeq + 1) % 100000;
+    try {
+        SendParts("dogskin:imgr", imgSeq, JSON.stringify(obj));
+    }
+    catch {
+        //Do Nothing
+    }
+}
+function ImgNext() {
+    if (imgBusy)
+        return;
+    const text = imgQueue.shift();
+    if (text === undefined)
+        return;
+    let id = "";
+    try {
+        id = String(JSON.parse(text).id ?? "");
+    }
+    catch {
+        return ImgNext();
+    }
+    const url = world.getDynamicProperty(URL_KEY);
+    const key = world.getDynamicProperty(KEY_KEY);
+    if (typeof url !== "string" || typeof key !== "string") {
+        ImgReply({ id, ok: false, why: "setup" });
+        return ImgNext();
+    }
+    const request = new HttpRequest(`${url}/v1/img`);
+    request.setMethod(HttpRequestMethod.Post);
+    request.setBody(text);
+    request.setHeaders([new HttpHeader("Content-Type", "application/json"), new HttpHeader("X-Dogskin-Key", key)]);
+    request.setTimeout(15);
+    imgBusy = true;
+    http.request(request).then(res => {
+        imgBusy = false;
+        if (res.status === 404)
+            ImgReply({ id, ok: false, why: "oldbridge" });
+        else if (res.status !== 200)
+            ImgReply({ id, ok: false, why: `HTTP ${res.status}` });
+        else {
+            try {
+                ImgReply({ id, ...JSON.parse(res.body) });
+            }
+            catch {
+                ImgReply({ id, ok: false, why: "json" });
+            }
+        }
+        ImgNext();
+    }).catch(e => {
+        imgBusy = false;
+        ImgReply({ id, ok: false, why: `${e}`.slice(0, 80) });
+        ImgNext();
+    });
+}
+system.afterEvents.scriptEventReceive.subscribe(ev => {
+    if (ev.id !== "dogskin:imgq")
+        return;
+    const text = imgParts.Add(ev.message);
+    if (text === undefined)
+        return;
+    if (imgQueue.length < 20)
+        imgQueue.push(text);
+    ImgNext();
+}, { namespaces: ["dogskin"] });
 // ---------------------------------------------------------------- /dogskin:setup
 function Setup(_origin, ip, key, port) {
     const host = String(ip).trim().replace(/^https?:\/\//i, "").replace(/[\/:].*$/, "");

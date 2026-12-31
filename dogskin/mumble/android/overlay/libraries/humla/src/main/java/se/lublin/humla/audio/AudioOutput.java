@@ -67,6 +67,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     private AudioManager mAudioManager;
     private boolean mDucking;
     private long mLastAudioAt;
+    private long mRouteAt; // DOGSKIN: when we last looked where the sound comes out
     private final AudioManager.OnAudioFocusChangeListener mFocusListener = new AudioManager.OnAudioFocusChangeListener() {
         @Override
         public void onAudioFocusChange(int focusChange) {
@@ -154,6 +155,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         final short[] mix = new short[mBufferSize * 2]; // interleaved stereo
 
         while(mRunning) {
+            checkRoute();
             if(fetchAudio(mix, 0, mBufferSize)) {
                 mLastAudioAt = System.currentTimeMillis();
                 if (DogskinConfig.duck) requestDuck();
@@ -251,6 +253,34 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             }
         }
         return true;
+    }
+
+    /**
+     * DOGSKIN: without headphones left / right makes no sense (a phone held sideways plays one side out of the tiny earpiece),
+     * so the phone's own speaker gets everything in the middle. If a phone sends us to the earpiece alone, ask for the speaker.
+     */
+    @SuppressWarnings("deprecation")
+    private void checkRoute() {
+        long now = System.currentTimeMillis();
+        if (now - mRouteAt < 500) return;
+        mRouteAt = now;
+        boolean phone = false;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.media.AudioDeviceInfo d = mAudioTrack.getRoutedDevice();
+                int type = d == null ? 0 : d.getType();
+                boolean ear = type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
+                phone = ear || type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || type == 24; // 24 = "safe" speaker
+                if (ear && DogskinConfig.speakerFull && mAudioStream != AudioManager.STREAM_VOICE_CALL && mAudioManager != null) {
+                    mAudioManager.setSpeakerphoneOn(true);
+                }
+            } else if (mAudioManager != null) {
+                phone = !mAudioManager.isWiredHeadsetOn() && !mAudioManager.isBluetoothA2dpOn() && !mAudioManager.isBluetoothScoOn();
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "DOGSKIN route: " + t);
+        }
+        mMixer.setMono(phone && DogskinConfig.speakerFull);
     }
 
     /** DOGSKIN: ask Android to turn other apps (the game) down while voices play. */
