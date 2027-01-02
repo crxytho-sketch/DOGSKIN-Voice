@@ -61,6 +61,7 @@ public final class DogskinPrefs {
     /** Names of the saved sets, and voices (ids, "a,b") that can be chosen over the game; the little mask button switched on. */
     public static final String[] FX_MY_NAME = {"ds_fx_my1_name", "ds_fx_my2_name", "ds_fx_my3_name"};
     public static final String FX_PINS = "ds_fx_pins", FX_QUICK = "ds_fx_quick";
+    public static final String LIGHT = "ds_light";
     public static final String RESET = "ds_reset";
     public static final String ABOUT = "ds_about";
     private static final String DISCORD = "https://discord.com/users/1445758297985781876";
@@ -118,6 +119,35 @@ public final class DogskinPrefs {
         }
     }
 
+    /** The details of the last crash, once. */
+    static String takeCrash(SharedPreferences prefs) {
+        String text = prefs.getString(CRASH, null);
+        if (text != null) prefs.edit().remove(CRASH).apply();
+        return text;
+    }
+
+    static void copy(Context context, String text) {
+        ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("DOGSKIN", text));
+    }
+
+    static final String ASKED = "ds_mic_button_asked";
+
+    /** Once, by itself, after the first start. */
+    static boolean mayAskMicButton(Context context) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        return !DogskinMicButton.allowed(context) && prefs.getBoolean(MIC_BUTTON, true) && !prefs.getBoolean(ASKED, false);
+    }
+
+    /** The page of the phone where "show over other apps" is switched on. */
+    static void allowMicButton(Context context) {
+        try {
+            context.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.getPackageName())));
+        } catch (Throwable t) {
+            Toast.makeText(context, "เปิดเองได้ที่ ตั้งค่า > แอป > DOGSKIN Voice > แสดงทับแอปอื่น", Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** The floating mic button needs "show over other apps": ask once, and again when it is switched on in the settings. */
     public static void askMicButton(Activity activity, boolean again) {
         try {
@@ -155,6 +185,7 @@ public final class DogskinPrefs {
     private static void loadUnsafe(SharedPreferences p) {
         DogskinConfig.spatial = p.getBoolean(SPATIAL, true);
         DogskinConfig.duck = p.getBoolean(DUCK, true);
+        DogskinConfig.light = p.getBoolean(LIGHT, false);
         DogskinConfig.outputGain = Math.max(0, Math.min(500, intPref(p, OUTPUT, 100))) / 100f;
         DogskinConfig.level = p.getBoolean(LEVEL, true);
         DogskinConfig.speakerFull = p.getBoolean(SPEAKER, true);

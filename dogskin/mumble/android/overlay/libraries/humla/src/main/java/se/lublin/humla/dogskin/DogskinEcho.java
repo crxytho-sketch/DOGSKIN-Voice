@@ -26,17 +26,19 @@ public final class DogskinEcho {
 
     // ---- what we play (written by the playback thread, read by the microphone thread) ----
     private static final Object LOCK = new Object();
-    private static final float[][] sFar = new float[SLOTS][];
+    private static final float[][] sFar = new float[SLOTS][], sFarLog = new float[SLOTS][];
     private static final long[] sFarSlot = new long[SLOTS];
     private static final float[] sHist = new float[2 * N];
     private static int sFill;
     private static long sNext; // number of the 10 ms slot that is being filled
-    private static final float[] sFarRe = new float[FFT], sFarIm = new float[FFT];
+    private static final float[] sFarRe = new float[HALF + 1], sFarIm = new float[HALF + 1], sFarIn = new float[FFT];
     private static volatile long sLastFar = -1;
 
     // ---- microphone ----
     private final float[] mPrev = new float[N], mTail = new float[N];
-    private final float[] mRe = new float[FFT], mIm = new float[FFT];
+    private final float[] mIn = new float[FFT], mRe = new float[HALF + 1], mIm = new float[HALF + 1];
+    private int mStill; // steps in which nothing had to be done
+    private boolean mSkipped;
     private final float[] mNear = new float[B], mNearMean = new float[B], mEcho = new float[B], mGain = new float[B];
     private final float[] mLogH = new float[B];
     private final float[] mFarMean = new float[B];
@@ -79,13 +81,16 @@ public final class DogskinEcho {
             for (int i = 0; i < frames; i++) {
                 sHist[N + sFill++] = (stereo[2 * i] + stereo[2 * i + 1]) * 0.5f;
                 if (sFill == N) {
-                    for (int k = 0; k < 2 * N; k++) sFarRe[k] = sHist[k] * WIN[k];
-                    java.util.Arrays.fill(sFarRe, 2 * N, FFT, 0);
-                    java.util.Arrays.fill(sFarIm, 0);
-                    fft(sFarRe, sFarIm);
+                    for (int k = 0; k < 2 * N; k++) sFarIn[k] = sHist[k] * WIN[k];
+                    java.util.Arrays.fill(sFarIn, 2 * N, FFT, 0);
+                    forward(sFarIn, sFarRe, sFarIm);
                     int s = (int) (sNext % SLOTS);
-                    if (sFar[s] == null) sFar[s] = new float[B];
+                    if (sFar[s] == null) {
+                        sFar[s] = new float[B];
+                        sFarLog[s] = new float[B];
+                    }
                     power(sFarRe, sFarIm, sFar[s]);
+                    for (int b = 0; b < B; b++) sFarLog[s][b] = log(sFar[s][b]); // once here instead of 60 times there
                     sFarSlot[s] = sNext++;
                     System.arraycopy(sHist, N, sHist, 0, N);
                     sFill = 0;
@@ -101,45 +106,54 @@ public final class DogskinEcho {
         if (mClock < 0 || Math.abs(now - mClock - 1) > 12) mClock = now;
         else mClock += 1 + 0.02 * (now - mClock - 1);
 
+        // Nobody has talked out of the speaker for a while: nothing can come back, the sound goes through as it is.
+        // Only now and then a look at how loud it is around us.
+        long last = sLastFar;
+        boolean any = last >= 0 && (long) mClock - last < DELAYS + 40;
+        mStill = any ? 0 : mStill >= 1000 ? 201 : mStill + 1;
+        if (mStill > 50 && mStill % 8 != 0) {
+            for (int i = 0; i < N; i++) {
+                float x = pcm[i];
+                pcm[i] = mPrev[i];
+                mPrev[i] = x;
+            }
+            mSkipped = true;
+            return;
+        }
+        if (mSkipped) { // what the skipped step would have left for this one
+            for (int i = 0; i < N; i++) mTail[i] = mPrev[i] * WIN[N + i] * WIN[N + i];
+            mSkipped = false;
+        }
         for (int i = 0; i < N; i++) {
-            mRe[i] = mPrev[i] * WIN[i];
-            mRe[N + i] = pcm[i] * WIN[N + i];
+            mIn[i] = mPrev[i] * WIN[i];
+            mIn[N + i] = pcm[i] * WIN[N + i];
             mPrev[i] = pcm[i];
         }
-        java.util.Arrays.fill(mRe, 2 * N, FFT, 0);
-        java.util.Arrays.fill(mIm, 0);
-        fft(mRe, mIm);
-        gains((long) mClock);
+        java.util.Arrays.fill(mIn, 2 * N, FFT, 0);
+        forward(mIn, mRe, mIm);
+        gains((long) mClock, any, mStill > 50 ? 0.08f : 0.01f);
         for (int b = 0; b < B; b++) {
             float g = mGain[b] * mBroad;
             if (g >= 0.999f) continue;
             for (int k = EDGE[b]; k < EDGE[b + 1]; k++) {
                 mRe[k] *= g;
                 mIm[k] *= g;
-                if (k < HALF) {
-                    mRe[FFT - k] *= g;
-                    mIm[FFT - k] *= g;
-                }
             }
         }
-        // inverse = forward with the sign of the imaginary part turned
-        for (int k = 0; k < FFT; k++) mIm[k] = -mIm[k];
-        fft(mRe, mIm);
+        backward(mRe, mIm, mIn);
         for (int i = 0; i < N; i++) {
-            pcm[i] = mTail[i] + mRe[i] / FFT * WIN[i];
-            mTail[i] = mRe[N + i] / FFT * WIN[N + i];
+            pcm[i] = mTail[i] + mIn[i] * WIN[i];
+            mTail[i] = mIn[N + i] * WIN[N + i];
         }
     }
 
-    private void gains(long t) {
-        long last = sLastFar;
-        boolean any = last >= 0 && t - last < DELAYS + 40;
+    private void gains(long t, boolean any, float follow) {
         power(mRe, mIm, mNear);
         float[] x = mX;
         for (int b = 0; b < B; b++) {
             float l = (float) Math.log(mNear[b] + 3e4f);
             if (!mStarted) mNearMean[b] = l;
-            mNearMean[b] += 0.01f * (l - mNearMean[b]);
+            mNearMean[b] += follow * (l - mNearMean[b]);
             x[b] = l - mNearMean[b];
         }
         mStarted = true;
@@ -154,17 +168,17 @@ public final class DogskinEcho {
         float farNow = 0;
         synchronized (LOCK) {
             float[] newest = far(t);
-            if (newest != null) for (int b = 0; b < B; b++) mFarMean[b] += 0.01f * ((float) Math.log(newest[b] + 3e4f) - mFarMean[b]);
+            if (newest != null) for (int b = 0; b < B; b++) mFarMean[b] += 0.01f * (log(newest[b]) - mFarMean[b]);
             // 1. how late does the phone's own sound come back?
             int best = -1;
-            float bestC = 0, here = 0;
+            float bestC = 0, here = 0, xx = 0;
+            for (int b = B0; b <= B1; b++) xx += x[b] * x[b];
             for (int d = 0; d < DELAYS; d++) {
-                float[] f = far(t - d);
-                float xy = 0, xx = 0, yy = 0;
+                float[] f = farLog(t - d);
+                float xy = 0, yy = 0;
                 for (int b = B0; b <= B1; b++) {
-                    float y = (f == null ? LOG0 : log(f[b])) - mFarMean[b];
+                    float y = (f == null ? LOG0 : f[b]) - mFarMean[b];
                     xy += x[b] * y;
-                    xx += x[b] * x[b];
                     yy += y * y;
                 }
                 final float a = 0.004f;
@@ -239,6 +253,10 @@ public final class DogskinEcho {
         return sFar[s] != null && sFarSlot[s] == slot ? sFar[s] : null;
     }
 
+    private static float[] farLog(long slot) {
+        return far(slot) == null ? null : sFarLog[(int) (slot % SLOTS)];
+    }
+
     /** What we hear right now is mostly the phone itself. */
     boolean mostlyEcho() {
         return mBroad < 0.6f;
@@ -257,26 +275,80 @@ public final class DogskinEcho {
         }
     }
 
-    static void fft(float[] re, float[] im) {
-        for (int i = 1, j = 0; i < FFT; i++) {
-            int bit = FFT >> 1;
+    // ---- Fourier transform of real sound: half the length does it, the even samples as real and the odd ones as imaginary part ----
+    private static final int M = HALF;
+    private static final int[] TURN = new int[M];
+    private static final ThreadLocal<float[][]> WORK = new ThreadLocal<float[][]>() {
+        @Override
+        protected float[][] initialValue() {
+            return new float[][]{new float[M], new float[M]};
+        }
+    };
+
+    static {
+        for (int i = 1, j = 0; i < M; i++) {
+            int bit = M >> 1;
             for (; (j & bit) != 0; bit >>= 1) j ^= bit;
             j ^= bit;
-            if (i < j) {
-                float t = re[i];
-                re[i] = re[j];
-                re[j] = t;
-                t = im[i];
-                im[i] = im[j];
-                im[j] = t;
-            }
+            TURN[i] = j;
         }
-        for (int len = 2; len <= FFT; len <<= 1) {
+    }
+
+    /** x: FFT samples -> re, im: 0..HALF. */
+    static void forward(float[] x, float[] re, float[] im) {
+        float[][] w = WORK.get();
+        float[] a = w[0], b = w[1];
+        for (int i = 0; i < M; i++) {
+            a[TURN[i]] = x[2 * i];
+            b[TURN[i]] = x[2 * i + 1];
+        }
+        fft(a, b);
+        re[0] = a[0] + b[0];
+        im[0] = 0;
+        re[M] = a[0] - b[0];
+        im[M] = 0;
+        for (int k = 1; k < M; k++) {
+            int q = M - k;
+            float er = 0.5f * (a[k] + a[q]), ei = 0.5f * (b[k] - b[q]), or = 0.5f * (b[k] + b[q]), oi = -0.5f * (a[k] - a[q]);
+            re[k] = er + or * COS[k] + oi * SIN[k];
+            im[k] = ei + oi * COS[k] - or * SIN[k];
+        }
+    }
+
+    /** The other way round, with the right loudness. */
+    static void backward(float[] re, float[] im, float[] x) {
+        float[][] w = WORK.get();
+        float[] a = w[0], b = w[1];
+        for (int k = 0; k < M; k++) {
+            int q = M - k;
+            float er = 0.5f * (re[k] + re[q]), ei = 0.5f * (im[k] - im[q]), dr = 0.5f * (re[k] - re[q]), di = 0.5f * (im[k] + im[q]);
+            float or = dr * COS[k] - di * SIN[k], oi = di * COS[k] + dr * SIN[k];
+            // the sign of the imaginary part turned: then forward is backward
+            a[TURN[k]] = er - oi;
+            b[TURN[k]] = -(ei + or);
+        }
+        fft(a, b);
+        for (int i = 0; i < M; i++) {
+            x[2 * i] = a[i] / M;
+            x[2 * i + 1] = -b[i] / M;
+        }
+    }
+
+    /** M points, already in turned order. */
+    private static void fft(float[] re, float[] im) {
+        for (int i = 0; i < M; i += 2) { // the first step needs no multiplying
+            float r = re[i + 1], q = im[i + 1];
+            re[i + 1] = re[i] - r;
+            im[i + 1] = im[i] - q;
+            re[i] += r;
+            im[i] += q;
+        }
+        for (int len = 4; len <= M; len <<= 1) {
             int half = len / 2, step = FFT / len;
-            for (int i = 0; i < FFT; i += len) {
-                for (int k = 0; k < half; k++) {
-                    float c = COS[k * step], s = SIN[k * step];
-                    int a = i + k, b = a + half;
+            for (int k = 0; k < half; k++) {
+                float c = COS[k * step], s = SIN[k * step];
+                for (int a = k; a < M; a += len) {
+                    int b = a + half;
                     float xr = re[b] * c + im[b] * s, xi = im[b] * c - re[b] * s;
                     re[b] = re[a] - xr;
                     im[b] = im[a] - xi;

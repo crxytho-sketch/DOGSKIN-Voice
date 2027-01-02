@@ -44,6 +44,8 @@ public final class DogskinConfig {
     public static volatile boolean highPass = true;
     /** Noise gate 0..100 (0 = off): sounds quieter than this never leave the phone. */
     public static volatile int gate = 0;
+    /** For slow phones: no noise and echo cleaning of our own voice, simpler packing. */
+    public static volatile boolean light = false;
     /** Port of the DOGSKIN Bridge when the server does not say. */
     public static volatile int defaultBridgePort = 9060;
     /** Application context (for audio focus / ducking). */

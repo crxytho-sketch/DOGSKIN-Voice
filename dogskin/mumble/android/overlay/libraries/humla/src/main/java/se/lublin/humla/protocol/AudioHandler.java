@@ -421,17 +421,30 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
     // DOGSKIN: cleaning and voice changer of our own voice
     private DogskinMicChain mChain;
-    private int mTail;
+    private int mTail, mOffSteps, mWake;
     private boolean mChanged;
 
     @Override
     public void onAudioInputReceived(short[] frame, int frameSize) {
-        try {
-            mChain.clean(frame, frameSize);
-        } catch (Throwable t) {
-            Log.w(TAG, "DOGSKIN filter: " + t);
+        // switched off for more than half a second: let the phone rest, nothing of this would be sent anyway
+        mOffSteps = (mMuted || DogskinConfig.micOff) && !DogskinTry.wanted() ? Math.min(1000, mOffSteps + 1) : 0;
+        boolean rest = mOffSteps > 50;
+        if (rest) {
+            java.util.Arrays.fill(frame, 0, frameSize, (short) 0);
+            mChain.rest();
+            mWake = 2;
+        } else {
+            try {
+                mChain.clean(frame, frameSize);
+            } catch (Throwable t) {
+                Log.w(TAG, "DOGSKIN filter: " + t);
+            }
+            if (mWake > 0) { // the cleaning still holds 20 ms from before the rest: not a click when we switch on
+                mWake--;
+                java.util.Arrays.fill(frame, 0, frameSize, (short) 0);
+            }
         }
-        boolean talking = mInputMode.shouldTransmit(frame, frameSize);
+        boolean talking = !rest && mInputMode.shouldTransmit(frame, frameSize);
         boolean allowed = !mMuted && !DogskinConfig.micOff && !DogskinTry.busy();
         talking &= allowed;
         DogskinFx.Params fx = DogskinConfig.fx;

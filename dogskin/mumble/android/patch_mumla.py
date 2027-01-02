@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.30.0"
-VERSION_CODE = 23000
+VERSION_NAME = "2.31.1"
+VERSION_CODE = 23101
 
 
 def patch(path: Path, pairs, count=1):
@@ -233,14 +233,16 @@ include $(BUILD_SHARED_LIBRARY)
     headers.write_text(t, encoding="utf-8")
     patch(app / "src/main/java/se/lublin/mumla/app/DrawerAdapter.java", [
         ("    public static final int ITEM_SETTINGS = 10;\n",
-         "    public static final int ITEM_SETTINGS = 10;\n    public static final int ITEM_DOGSKIN_SOUND = 11, ITEM_DOGSKIN_VOICE = 12;\n"),
+         "    public static final int ITEM_SETTINGS = 10;\n    public static final int ITEM_DOGSKIN_SOUND = 11, ITEM_DOGSKIN_VOICE = 12, ITEM_DOGSKIN_NEW = 13;\n"),
         ("        add(new DrawerAdapter.DrawerItem(ITEM_SETTINGS,",
+         "        add(new DrawerAdapter.DrawerItem(ITEM_DOGSKIN_NEW, context.getString(R.string.ds_drawer_new), R.drawable.ic_action_microphone));\n"
          "        add(new DrawerAdapter.DrawerItem(ITEM_DOGSKIN_SOUND, context.getString(R.string.ds_drawer_sound), R.drawable.ic_action_headphones));\n"
          "        add(new DrawerAdapter.DrawerItem(ITEM_DOGSKIN_VOICE, context.getString(R.string.ds_page_change), R.drawable.ic_action_microphone));\n"
          "        add(new DrawerAdapter.DrawerItem(ITEM_SETTINGS,"),
     ])
     patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
         ("            case DrawerAdapter.ITEM_SETTINGS:\n                Intent prefIntent = new Intent(this, SettingsActivity.class);\n",
+         "            case DrawerAdapter.ITEM_DOGSKIN_NEW:\n                startActivity(new Intent(this, se.lublin.mumla.DogskinActivity.class));\n                finish();\n                return;\n"
          "            case DrawerAdapter.ITEM_DOGSKIN_SOUND:\n            case DrawerAdapter.ITEM_DOGSKIN_VOICE:\n"
          "            case DrawerAdapter.ITEM_SETTINGS:\n                Intent prefIntent = new Intent(this, SettingsActivity.class);\n"
          "                if (fragmentId != DrawerAdapter.ITEM_SETTINGS)\n"
@@ -307,11 +309,55 @@ include $(BUILD_SHARED_LIBRARY)
     patch(app / "src/main/java/se/lublin/mumla/service/MumlaConnectionNotification.java",
           [("new Intent(mService, MumlaActivity.class)", "new Intent(mService, se.lublin.mumla.DogskinActivity.class)")])
     patch(app / "src/main/java/se/lublin/mumla/service/MumlaMessageNotification.java",
-          [("new Intent(mContext, MumlaActivity.class)", "new Intent(mContext, se.lublin.mumla.DogskinActivity.class)")])
+          [("new Intent(mContext, MumlaActivity.class)",
+            "new Intent(mContext, se.lublin.mumla.DogskinActivity.class).setAction(se.lublin.mumla.DogskinActivity.CHAT)")])
+    # only this app may start the voice service, no other app on the phone
+    patch(manifest, [('android:name=".service.MumlaService"\n            android:exported="true"',
+                      'android:name=".service.MumlaService"\n            android:exported="false"')])
+    patch(root / "libraries/humla/src/main/AndroidManifest.xml", [
+        ('<service android:name=".HumlaService"\n                 android:exported="true">',
+         '<service android:name=".HumlaService"\n                 android:exported="false">')])
+    # 10. lighter: the reading voice is only loaded when there is something to read, packets use one buffer again and again
+    patch(app / "src/main/java/se/lublin/mumla/service/MumlaService.java", [
+        ("            if(status == TextToSpeech.ERROR)\n                logWarning(getString(R.string.tts_failed));\n",
+         "            if(status == TextToSpeech.ERROR)\n                logWarning(getString(R.string.tts_failed));\n"
+         "            else if (mTTS != null && mTtsFirst != null)\n                mTTS.speak(mTtsFirst, TextToSpeech.QUEUE_ADD, null);\n            mTtsFirst = null;\n"),
+        ("    private TextToSpeech mTTS;\n", "    private TextToSpeech mTTS;\n    private String mTtsFirst; // said as soon as the voice is loaded\n"),
+        ("        if(mSettings.isTextToSpeechEnabled())\n            mTTS = new TextToSpeech(this, mTTSInitListener);\n", ""),
+        ("                    mTTS != null &&\n                    formattedTtsMessage.length()", "                    formattedTtsMessage.length()"),
+        ("                mTTS.speak(formattedTtsMessage, TextToSpeech.QUEUE_ADD, null);\n",
+         "                if (mTTS == null) {\n                    mTtsFirst = formattedTtsMessage;\n                    mTTS = new TextToSpeech(MumlaService.this, mTTSInitListener);\n"
+         "                } else mTTS.speak(formattedTtsMessage, TextToSpeech.QUEUE_ADD, null);\n"),
+        ("                if (mTTS == null && mSettings.isTextToSpeechEnabled())\n                    mTTS = new TextToSpeech(this, mTTSInitListener);\n                else if (mTTS != null && !mSettings",
+         "                if (mTTS != null && !mSettings"),
+    ])
+    patch(root / "libraries/humla/src/main/java/se/lublin/humla/audio/AudioOutputSpeech.java", [
+        ("                    ByteBuffer packet = ByteBuffer.allocateDirect(4096);\n",
+         "                    ByteBuffer packet = mPacket; // everything of the last one is used up here\n                    packet.clear();\n"),
+        ("    private float[] mOut;\n", "    private float[] mOut;\n    private final ByteBuffer mPacket = ByteBuffer.allocateDirect(4096); // DOGSKIN\n"),
+    ])
+    patch(root / "libraries/humla/src/main/java/se/lublin/humla/audio/encoder/OpusEncoder.java", [
+        ("        Opus.opus_encoder_ctl(mState, Opus.OPUS_SET_BITRATE_REQUEST, bitrate);\n",
+         "        Opus.opus_encoder_ctl(mState, Opus.OPUS_SET_BITRATE_REQUEST, bitrate);\n"
+         "        if (se.lublin.humla.dogskin.DogskinConfig.light) Opus.opus_encoder_ctl(mState, 4010, 3); // OPUS_SET_COMPLEXITY\n"),
+    ])
     # back from the old screen to the new one without hanging up
     patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
         ("            public void handleOnBackPressed() {\n                if (mService != null && mService.isConnected()) {",
          "            public void handleOnBackPressed() {\n                if (isTaskRoot() && mService != null && mService.isConnected()) {"),
+    ])
+    # the old screen is only for phones that cannot show the new one: opened any other way it goes straight on to the new one
+    patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
+        ("        bindService(connectIntent, mConnection, 0);\n    }\n",
+         "        bindService(connectIntent, mConnection, 0);\n"
+         "        if (!getIntent().getBooleanExtra(se.lublin.mumla.DogskinActivity.OLD, false)) {\n"
+         "            startActivity(new Intent(this, se.lublin.mumla.DogskinActivity.class));\n            finish();\n        }\n    }\n"),
+    ])
+    # the list over the game in the old look: the floating mic button took its place
+    patch(app / "src/main/java/se/lublin/mumla/service/MumlaConnectionNotification.java", [
+        ("            builder.addAction(R.drawable.ic_action_channels,\n"
+         "                    mService.getString(R.string.overlay), PendingIntent.getBroadcast(mService, 2,\n"
+         "                            overlayIntent, FLAG_CANCEL_CURRENT | FLAG_IMMUTABLE));\n", ""),
     ])
     print("patch_mumla: DOGSKIN Voice ready in", root)
 

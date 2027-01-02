@@ -31,7 +31,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -78,7 +77,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     public AudioOutput(AudioOutputListener listener) {
         mListener = listener;
         mMainHandler = new Handler(Looper.getMainLooper());
-        mDecodeExecutorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+        mDecodeExecutorService = Executors.newFixedThreadPool(Math.min(3, Runtime.getRuntime().availableProcessors()));
         mPacketLock = new ReentrantLock();
         mMixer = new SpatialMixer();
     }
@@ -212,11 +211,15 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         final List<AudioOutputSpeech.Result> sources = new ArrayList<>();
         try {
             mPacketLock.lock();
-            // Parallelize decoding using a fixed thread pool equal to the number of cores
-            List<Future<AudioOutputSpeech.Result>> futureResults =
-                    mDecodeExecutorService.invokeAll(mAudioOutputs.values());
-            for(Future<AudioOutputSpeech.Result> future : futureResults) {
-                AudioOutputSpeech.Result result = future.get();
+            // DOGSKIN: up to three voices are unpacked here at once. Waking up to eight other threads a hundred times a second
+            // costs more than the work itself; only a crowd is shared among them.
+            List<AudioOutputSpeech.Result> results = new ArrayList<>();
+            if (mAudioOutputs.size() <= 3) {
+                for (AudioOutputSpeech speech : mAudioOutputs.values()) results.add(speech.call());
+            } else {
+                for (Future<AudioOutputSpeech.Result> future : mDecodeExecutorService.invokeAll(mAudioOutputs.values())) results.add(future.get());
+            }
+            for (AudioOutputSpeech.Result result : results) {
                 if (result.isAlive()) {
                     sources.add(result);
                 } else {
@@ -229,7 +232,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         } catch (InterruptedException e) {
             e.printStackTrace();
             return false;
-        } catch (ExecutionException e) {
+        } catch (Exception e) {
             e.printStackTrace();
             return false;
         } finally {

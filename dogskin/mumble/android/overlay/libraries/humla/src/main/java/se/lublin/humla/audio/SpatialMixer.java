@@ -128,6 +128,7 @@ public class SpatialMixer {
         }
         DogskinBridge.Other o = s.others.get(name);
         if (o == null) { // not allowed to hear this player right now (too far, mic off, other group, not in game)
+            DogskinBridge.hurry(); // or he has just come near
             g[0] = g[1] = 0f;
             return g;
         }

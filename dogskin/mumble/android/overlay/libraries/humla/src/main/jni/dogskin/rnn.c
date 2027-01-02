@@ -76,83 +76,61 @@ static OPUS_INLINE float relu(float x)
    return x < 0 ? 0 : x;
 }
 
+/* DOGSKIN: sum[i] += w[i]*x for a whole row. The same additions in the same order as before, but the processor can do four or more
+   at once, because the numbers lie next to each other. */
+static OPUS_INLINE void add_row(float *__restrict sum, const rnn_weight *__restrict w, float x, int n)
+{
+   int i;
+   if (x == 0) return;
+   for (i=0;i<n;i++)
+      sum[i] += w[i]*x;
+}
+
+static float activate(int activation, float x)
+{
+   if (activation == ACTIVATION_SIGMOID) return sigmoid_approx(x);
+   if (activation == ACTIVATION_TANH) return tansig_approx(x);
+   return relu(x);
+}
+
 static void compute_dense(const DenseLayer *layer, float *output, const float *input)
 {
    int i, j;
-   int N, M;
-   int stride;
-   M = layer->nb_inputs;
-   N = layer->nb_neurons;
-   stride = N;
+   float sum[MAX_NEURONS];
+   const int M = layer->nb_inputs;
+   const int N = layer->nb_neurons;
    for (i=0;i<N;i++)
-   {
-      /* Compute update gate. */
-      float sum = layer->bias[i];
-      for (j=0;j<M;j++)
-         sum += layer->input_weights[j*stride + i]*input[j];
-      output[i] = WEIGHTS_SCALE*sum;
-   }
-   if (layer->activation == ACTIVATION_SIGMOID) {
-      for (i=0;i<N;i++)
-         output[i] = sigmoid_approx(output[i]);
-   } else if (layer->activation == ACTIVATION_TANH) {
-      for (i=0;i<N;i++)
-         output[i] = tansig_approx(output[i]);
-   } else if (layer->activation == ACTIVATION_RELU) {
-      for (i=0;i<N;i++)
-         output[i] = relu(output[i]);
-   } else {
-     *(int*)0=0;
-   }
+      sum[i] = layer->bias[i];
+   for (j=0;j<M;j++)
+      add_row(sum, &layer->input_weights[j*N], input[j], N);
+   for (i=0;i<N;i++)
+      output[i] = activate(layer->activation, WEIGHTS_SCALE*sum[i]);
 }
 
 static void compute_gru(const GRULayer *gru, float *state, const float *input)
 {
    int i, j;
-   int N, M;
-   int stride;
+   float sum[3*MAX_NEURONS]; /* update gate, reset gate, output */
    float z[MAX_NEURONS];
    float r[MAX_NEURONS];
-   float h[MAX_NEURONS];
-   M = gru->nb_inputs;
-   N = gru->nb_neurons;
-   stride = 3*N;
+   const int M = gru->nb_inputs;
+   const int N = gru->nb_neurons;
+   const int stride = 3*N;
+   for (i=0;i<stride;i++)
+      sum[i] = gru->bias[i];
+   for (j=0;j<M;j++)
+      add_row(sum, &gru->input_weights[j*stride], input[j], stride);
+   for (j=0;j<N;j++)
+      add_row(sum, &gru->recurrent_weights[j*stride], state[j], 2*N);
    for (i=0;i<N;i++)
    {
-      /* Compute update gate. */
-      float sum = gru->bias[i];
-      for (j=0;j<M;j++)
-         sum += gru->input_weights[j*stride + i]*input[j];
-      for (j=0;j<N;j++)
-         sum += gru->recurrent_weights[j*stride + i]*state[j];
-      z[i] = sigmoid_approx(WEIGHTS_SCALE*sum);
+      z[i] = sigmoid_approx(WEIGHTS_SCALE*sum[i]);
+      r[i] = sigmoid_approx(WEIGHTS_SCALE*sum[N + i]);
    }
+   for (j=0;j<N;j++)
+      add_row(sum + 2*N, &gru->recurrent_weights[2*N + j*stride], state[j]*r[j], N);
    for (i=0;i<N;i++)
-   {
-      /* Compute reset gate. */
-      float sum = gru->bias[N + i];
-      for (j=0;j<M;j++)
-         sum += gru->input_weights[N + j*stride + i]*input[j];
-      for (j=0;j<N;j++)
-         sum += gru->recurrent_weights[N + j*stride + i]*state[j];
-      r[i] = sigmoid_approx(WEIGHTS_SCALE*sum);
-   }
-   for (i=0;i<N;i++)
-   {
-      /* Compute output. */
-      float sum = gru->bias[2*N + i];
-      for (j=0;j<M;j++)
-         sum += gru->input_weights[2*N + j*stride + i]*input[j];
-      for (j=0;j<N;j++)
-         sum += gru->recurrent_weights[2*N + j*stride + i]*state[j]*r[j];
-      if (gru->activation == ACTIVATION_SIGMOID) sum = sigmoid_approx(WEIGHTS_SCALE*sum);
-      else if (gru->activation == ACTIVATION_TANH) sum = tansig_approx(WEIGHTS_SCALE*sum);
-      else if (gru->activation == ACTIVATION_RELU) sum = relu(WEIGHTS_SCALE*sum);
-      else *(int*)0=0;
-      h[i] = z[i]*state[i] + (1-z[i])*sum;
-   }
-   for (i=0;i<N;i++)
-      state[i] = h[i];
+      state[i] = z[i]*state[i] + (1-z[i])*activate(gru->activation, WEIGHTS_SCALE*sum[2*N + i]);
 }
 
 #define INPUT_SIZE 42

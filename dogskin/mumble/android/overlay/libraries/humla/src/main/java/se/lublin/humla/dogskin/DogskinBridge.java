@@ -29,7 +29,9 @@ import java.util.Map;
 
 public final class DogskinBridge {
     private static final String TAG = "DogskinBridge";
-    private static final long POLL_MS = 120;
+    private static final long POLL_MS = 120, CALM_MS = 300; // the second one while nobody is near and nobody talks
+    private static final Object WAKE = new Object();
+    private static boolean sHurry;
     private static final long STALE_MS = 3000;
 
     public static final int MODE_OFF = 0;
@@ -135,7 +137,9 @@ public final class DogskinBridge {
     }
 
     public static void setTalking(boolean talking) {
+        boolean begun = talking && !sTalking;
         sTalking = talking;
+        if (begun) hurry();
     }
 
     /**
@@ -231,12 +235,19 @@ public final class DogskinBridge {
                         }
                     }
                     long wait = POLL_MS - (System.currentTimeMillis() - t0);
-                    if (wait > 0) {
-                        try {
-                            Thread.sleep(wait);
-                        } catch (InterruptedException e) {
-                            return;
+                    try {
+                        if (wait > 0) Thread.sleep(wait);
+                        Snapshot s = sSnapshot;
+                        if (s != null && s.others.isEmpty() && !sTalking) {
+                            synchronized (WAKE) {
+                                if (!sHurry) WAKE.wait(CALM_MS - POLL_MS);
+                            }
                         }
+                        synchronized (WAKE) {
+                            sHurry = false;
+                        }
+                    } catch (InterruptedException e) {
+                        return;
                     }
                 }
             }
@@ -244,6 +255,14 @@ public final class DogskinBridge {
         sThread.setDaemon(true);
         sThread.start();
         Log.i(TAG, "bridge " + host + ":" + port + " as " + name);
+    }
+
+    /** Something has begun (we talk, or somebody is heard who was not near a moment ago): ask again at once. */
+    public static void hurry() {
+        synchronized (WAKE) {
+            sHurry = true;
+            WAKE.notifyAll();
+        }
     }
 
     private static void tellOtherDevice() {

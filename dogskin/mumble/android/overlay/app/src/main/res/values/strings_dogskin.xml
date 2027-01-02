@@ -9,6 +9,7 @@
     <string name="ds_page_mic_sum">ความดังไมค์ ตัดเสียงรบกวน ลองฟังเสียงตัวเอง ปุ่มลอย</string>
     <string name="ds_page_change">เปลี่ยนเสียง</string>
     <string name="ds_page_change_sum">เสียงผู้หญิง เด็ก ยักษ์ หุ่นยนต์ และปรับเอง</string>
+    <string name="ds_drawer_new">กลับไปหน้าตาใหม่</string>
     <string name="ds_drawer_sound">ปรับเสียง</string>
     <string name="ds_audio_more">เสียงขั้นสูง</string>
     <string name="ds_audio_more_sum">ปุ่มกดพูด คุณภาพเสียง เกี่ยวกับแอป และรีเซ็ต</string>

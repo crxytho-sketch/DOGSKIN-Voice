@@ -19,12 +19,14 @@ import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.database.Cursor;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import android.text.Html;
 import android.text.TextUtils;
 import android.util.Log;
@@ -54,6 +56,13 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import org.spongycastle.jce.provider.BouncyCastleProvider;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
@@ -83,10 +92,7 @@ import se.lublin.mumla.app.ServerConnectTask;
 import se.lublin.mumla.db.DatabaseCertificate;
 import se.lublin.mumla.db.MumlaDatabase;
 import se.lublin.mumla.db.MumlaSQLiteDatabase;
-import se.lublin.mumla.preference.CertificateExportActivity;
-import se.lublin.mumla.preference.CertificateImportActivity;
 import se.lublin.mumla.preference.MumlaCertificateGenerateTask;
-import se.lublin.mumla.preference.SettingsActivity;
 import se.lublin.mumla.service.IChatMessage;
 import se.lublin.mumla.service.IMumlaService;
 import se.lublin.mumla.service.MumlaService;
@@ -95,22 +101,29 @@ import se.lublin.mumla.util.MumlaTrustStore;
 public class DogskinActivity extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
     private static final String TAG = "DogskinActivity";
     private static final String PAGE = "file:///android_asset/dogskin/index.html";
-    private static final int TICK_MS = 100, ASK_MIC_CONNECT = 1, ASK_NOTIFY = 2, ASK_MIC_TRY = 3;
+    private static final int TICK_MS = 100, CALM_MS = 200, LET_GO_MS = 60000, ASK_MIC_CONNECT = 1, ASK_NOTIFY = 2, ASK_MIC_TRY = 3,
+            CERT_IN = 11, CERT_OUT = 12;
     private static final int BACK_COLOR = 0xFF0B0505;
+    /** Opened from the message about a new chat line. */
+    public static final String CHAT = "com.dogskin.talk.CHAT";
+    /** The old screen is only for phones that cannot show the new one. */
+    public static final String OLD = "ds_old";
     static final String NAME = "ds_name", SERVER = "ds_server";
 
     /** The settings the page may change, by type. Anything else is refused. */
     private static final Set<String> YES_NO = new HashSet<>(Arrays.asList(DogskinPrefs.SPATIAL, DogskinPrefs.DUCK, DogskinPrefs.LEVEL,
             DogskinPrefs.SPEAKER, DogskinPrefs.MIC_BUTTON, DogskinPrefs.ECHO, DogskinPrefs.AGC, DogskinPrefs.HIGHPASS, DogskinPrefs.FX_ON, DogskinPrefs.FX_QUICK,
+            DogskinPrefs.LIGHT,
             Settings.PREF_STAY_AWAKE, Settings.PREF_CHAT_NOTIFY, Settings.PREF_USE_TTS, Settings.PREF_HALF_DUPLEX, Settings.PREF_FORCE_TCP,
-            Settings.PREF_AUTO_RECONNECT));
+            Settings.PREF_AUTO_RECONNECT, Settings.PREF_PTT_TOGGLE, Settings.PREF_PTT_SOUND, Settings.PREF_HANDSET_MODE,
+            Settings.PREF_SHORT_TTS_MESSAGES, Settings.PREF_USE_TOR));
     private static final Set<String> NUMBERS = new HashSet<>(Arrays.asList(DogskinPrefs.OUTPUT, DogskinPrefs.VOL_NEAR, DogskinPrefs.VOL_WORLD,
             DogskinPrefs.VOL_GROUP, DogskinPrefs.VOL_CALL, DogskinPrefs.BASS, DogskinPrefs.SPEECH, DogskinPrefs.TREBLE, DogskinPrefs.WIDTH,
             DogskinPrefs.BALANCE, DogskinPrefs.GATE, DogskinPrefs.MIC_SIZE, DogskinPrefs.MIC_ALPHA, Settings.PREF_AMPLITUDE_BOOST,
             Settings.PREF_THRESHOLD, Settings.PREF_INPUT_QUALITY));
     private static final Set<String> TEXTS = new HashSet<>(Arrays.asList(DogskinPrefs.NOISE, DogskinPrefs.FX, DogskinPrefs.FX_MY[0],
             DogskinPrefs.FX_MY[1], DogskinPrefs.FX_MY[2], DogskinPrefs.FX_MY_NAME[0], DogskinPrefs.FX_MY_NAME[1], DogskinPrefs.FX_MY_NAME[2],
-            DogskinPrefs.FX_PINS, Settings.PREF_INPUT_METHOD, NAME));
+            DogskinPrefs.FX_PINS, Settings.PREF_INPUT_METHOD, Settings.PREF_FRAMES_PER_PACKET, NAME));
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private SharedPreferences mPrefs;
@@ -121,12 +134,19 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
     private IMumlaService mService;
     private boolean mReady, mResumed, mBound, mNotifyAsked, mHolding;
     private String mPage = "", mLast = "";
+    private boolean mInRoom;
     private int mChatSent = -1, mConnTold;
     private long mResumedAt;
     private Server mPending;
     private X509Certificate mUntrusted;
     private Server mUntrustedServer;
     private JSONObject mLink;
+    private boolean mChat, mAskFloat, mKeyWait;
+    private String mCrash;
+    private byte[] mCertFile; // chosen, but still waiting for its password
+    private String mCertName;
+    private boolean mCertAsk;
+    private static long sCertOut = -1;
 
     private final ServiceConnection mConnection = new ServiceConnection() {
         @Override
@@ -215,9 +235,9 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
                 });
             }
         });
-        DogskinPrefs.showLastCrash(this);
+        mCrash = DogskinPrefs.takeCrash(mPrefs);
         if (state == null) {
-            DogskinPrefs.askMicButton(this, false);
+            mAskFloat = DogskinPrefs.mayAskMicButton(this);
             link(getIntent());
             firstStart();
         }
@@ -280,7 +300,7 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
                     // a WebView that is too old cannot read the page: then the old screen must do
                     mHandler.postDelayed(() -> {
                         if (view == mWeb && !mReady && mResumed) oldScreen("the page does not start");
-                    }, 5000);
+                    }, 12000);
                 }
 
                 @Override
@@ -307,7 +327,7 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
     private void oldScreen(String why) {
         Log.w(TAG, why);
         say("หน้าจอใหม่เปิดไม่ได้ในเครื่องนี้ ใช้หน้าจอแบบเก่าแทน ลองอัปเดต Android System WebView ใน Play Store");
-        startActivity(new Intent(this, MumlaActivity.class));
+        startActivity(new Intent(this, MumlaActivity.class).putExtra(OLD, true));
         finish();
     }
 
@@ -321,6 +341,11 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
     @SuppressWarnings("deprecation")
     private void newCertificate(final boolean use) {
         new MumlaCertificateGenerateTask(this) {
+            @Override
+            protected void onPreExecute() {
+                // no window in the old look: the page says that it is being made
+            }
+
             @Override
             protected void onPostExecute(DatabaseCertificate made) {
                 try {
@@ -343,6 +368,10 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
 
     /** mumble://name:password@host:port/ */
     private void link(Intent intent) {
+        if (intent != null && CHAT.equals(intent.getAction())) {
+            mChat = true;
+            sendLink();
+        }
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getDataString() == null) return;
         try {
             Server s = MumbleURLParser.parseURL(intent.getDataString());
@@ -355,7 +384,29 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
         }
     }
 
+    /** What had to wait for the page. */
     private void sendLink() {
+        if (!mReady) return;
+        try {
+            if (mCrash != null) {
+                js("crash", new JSONObject().put("x", mCrash));
+                mCrash = null;
+                mAskFloat = false; // next time
+            } else if (mCertAsk) {
+                js("certPw", new JSONObject().put("n", mCertName));
+                mCertAsk = false;
+            } else if (mAskFloat) {
+                mAskFloat = false;
+                mPrefs.edit().putBoolean(DogskinPrefs.ASKED, true).apply();
+                js("overlay", new JSONObject());
+            }
+        } catch (JSONException e) {
+            Log.w(TAG, "page: " + e);
+        }
+        if (mChat && mReady) {
+            mChat = false;
+            js("chatPage", new JSONObject());
+        }
         if (mLink == null || !mReady) return;
         js("link", mLink);
         mLink = null;
@@ -379,7 +430,9 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
         mResumed = false;
         mHandler.removeCallbacks(mTick);
         hold(false);
+        mKeyWait = false;
         DogskinTry.forget();
+        mInRoom = mService != null && mService.isConnected();
         if (mService != null) {
             mService.unregisterObserver(mObserver);
             mService.setSuppressNotifications(false);
@@ -391,8 +444,35 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
         super.onPause();
     }
 
+    /**
+     * In the game for a while: give the memory of the page back (often more than 100 MB). The voice goes on without it.
+     * Not before we are in the voice room: somebody may be fetching the address of a server for a half-filled form.
+     */
+    private final Runnable mLetGo = () -> {
+        if (mWeb == null) return;
+        mReady = false;
+        mRoot.removeAllViews();
+        mWeb.destroy();
+        mWeb = null;
+        mPage = "";
+    };
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        mHandler.removeCallbacks(mLetGo);
+        if (mWeb == null && mRoot != null && !isFinishing()) openPage();
+    }
+
+    @Override
+    protected void onStop() {
+        if (mInRoom) mHandler.postDelayed(mLetGo, LET_GO_MS);
+        super.onStop();
+    }
+
     @Override
     protected void onDestroy() {
+        mHandler.removeCallbacksAndMessages(null);
         mPrefs.unregisterOnSharedPreferenceChangeListener(this);
         mDatabase.close();
         if (mWeb != null) {
@@ -411,6 +491,35 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
     private void stayAwake() {
         if (mSettings.shouldStayAwake()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** "Press the key you want to talk with": the next key is taken before anybody else gets it. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (mKeyWait && code != KeyEvent.KEYCODE_BACK && code != KeyEvent.KEYCODE_UNKNOWN) {
+            if (event.getAction() == KeyEvent.ACTION_UP) { // not before it is let go, or the volume window opens
+                mKeyWait = false;
+                mPrefs.edit().putInt(Settings.PREF_PUSH_KEY, code).apply();
+                try {
+                    js("key", new JSONObject().put("n", keyName()).put("done", true));
+                } catch (JSONException e) {
+                    Log.w(TAG, "key: " + e);
+                }
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private String keyName() {
+        int code = mPrefs.getInt(Settings.PREF_PUSH_KEY, 0);
+        if (code <= 0) return "";
+        if (code == KeyEvent.KEYCODE_VOLUME_UP) return "เพิ่มเสียง";
+        if (code == KeyEvent.KEYCODE_VOLUME_DOWN) return "ลดเสียง";
+        if (code == KeyEvent.KEYCODE_HEADSETHOOK) return "ปุ่มหูฟัง";
+        String name = KeyEvent.keyCodeToString(code);
+        return name.startsWith("KEYCODE_") ? name.substring(8).replace('_', ' ') : name;
     }
 
     @Override
@@ -455,7 +564,8 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
             } catch (JSONException | RuntimeException e) {
                 Log.w(TAG, "state: " + e);
             }
-            mHandler.postDelayed(this, TICK_MS);
+            boolean quick = mHolding || mPage.equals("mic") || DogskinTry.state() != DogskinTry.IDLE;
+            mHandler.postDelayed(this, quick ? TICK_MS : CALM_MS);
         }
     };
 
@@ -475,6 +585,7 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
             o.put("again", mService.isReconnecting());
             if (state == HumlaService.ConnectionState.CONNECTION_LOST && !mService.isErrorShown()) o.put("err", error(mService.getConnectionError()));
             if (state == HumlaService.ConnectionState.CONNECTED) room(o);
+            if (state == HumlaService.ConnectionState.CONNECTED && mPage.equals("rooms")) rooms(o);
         }
         JSONObject t = new JSONObject();
         t.put("s", DogskinTry.state()).put("r", DogskinTry.recorded());
@@ -551,6 +662,29 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
         o.put("users", list);
     }
 
+    /** The rooms of the server, each under the one it belongs to. */
+    private void rooms(JSONObject o) throws JSONException {
+        IChannel root, mine;
+        try {
+            root = mService.HumlaSession().getRootChannel();
+            mine = mService.HumlaSession().getSessionChannel();
+        } catch (Exception e) {
+            return;
+        }
+        JSONArray list = new JSONArray();
+        rooms(root, mine == null ? -1 : mine.getId(), list, 0);
+        o.put("rooms", list);
+    }
+
+    private static void rooms(IChannel c, int mine, JSONArray to, int deep) throws JSONException {
+        if (c == null || deep > 8 || to.length() > 200) return;
+        List<? extends IUser> here = c.getUsers();
+        to.put(new JSONObject().put("i", c.getId()).put("n", TextUtils.isEmpty(c.getName()) ? "ห้องหลัก" : deep == 0 && c.getName().equals("Root") ? "ห้องหลัก" : c.getName())
+                .put("d", deep).put("c", here == null ? 0 : here.size()).put("me", c.getId() == mine));
+        List<? extends IChannel> below = c.getSubchannels();
+        if (below != null) for (IChannel k : new ArrayList<>(below)) rooms(k, mine, to, deep + 1);
+    }
+
     private static void users(IChannel c, List<IUser> to, int deep) {
         if (c == null || deep > 8 || to.size() > 200) return;
         List<? extends IUser> here = c.getUsers();
@@ -605,7 +739,7 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
                         .put("u", s.getUsername()).put("w", !TextUtils.isEmpty(s.getPassword())));
             for (DatabaseCertificate c : mDatabase.getCertificates()) certs.put(new JSONObject().put("i", c.getId()).put("n", c.getName()));
             js("init", new JSONObject().put("set", set).put("servers", servers).put("server", mPrefs.getLong(SERVER, -1))
-                    .put("certs", certs).put("cert", mSettings.getDefaultCertificate()).put("version", BuildConfig.VERSION_NAME)
+                    .put("certs", certs).put("cert", mSettings.getDefaultCertificate()).put("version", BuildConfig.VERSION_NAME).put("key", keyName())
                     .put("float", DogskinMicButton.allowed(this)));
         } catch (JSONException | RuntimeException e) {
             Log.w(TAG, "init: " + e);
@@ -713,7 +847,41 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
                 init();
                 break;
             case "floatAsk":
-                DogskinPrefs.askMicButton(this, true);
+                if (!DogskinMicButton.allowed(this)) js("overlay", new JSONObject());
+                break;
+            case "overlayGo":
+                DogskinPrefs.allowMicButton(this);
+                break;
+            case "copy":
+                DogskinPrefs.copy(this, a.getString("x"));
+                break;
+            case "key":
+                mKeyWait = a.getBoolean("on");
+                break;
+            case "keyClear":
+                mPrefs.edit().remove(Settings.PREF_PUSH_KEY).apply();
+                js("key", new JSONObject().put("n", ""));
+                break;
+            case "forget":
+                MumlaTrustStore.clearTrustStore(this);
+                break;
+            case "room": {
+                IHumlaSession h = session();
+                if (h != null && h.getChannel(a.getInt("i")) != null) h.joinChannel(a.getInt("i"));
+                break;
+            }
+            case "certIn":
+                pickFile(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CERT_IN);
+                break;
+            case "certPw":
+                if (a.has("w")) readCertificate(a.getString("w"));
+                else mCertFile = null;
+                break;
+            case "certOut":
+                sCertOut = a.getLong("i");
+                for (DatabaseCertificate c : mDatabase.getCertificates())
+                    if (c.getId() == sCertOut) pickFile(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/x-pkcs12").putExtra(Intent.EXTRA_TITLE, c.getName()), CERT_OUT);
                 break;
             case "open":
                 open(a.getString("p"));
@@ -746,23 +914,83 @@ public class DogskinActivity extends AppCompatActivity implements SharedPreferen
             case "contact":
                 DogskinPrefs.contact(this);
                 break;
-            case "old":
-                startActivity(new Intent(this, MumlaActivity.class));
-                break;
-            case "settings":
-                startActivity(new Intent(this, SettingsActivity.class));
-                break;
-            case "certIn":
-                startActivity(new Intent(this, CertificateImportActivity.class));
-                break;
-            case "certOut":
-                startActivity(new Intent(this, CertificateExportActivity.class));
-                break;
-            case "overlay":
-                DogskinPrefs.askMicButton(this, true);
-                break;
             default:
                 Log.w(TAG, "no page " + page);
+        }
+    }
+
+    // ------------------------------------------------------------------ certificates as files
+
+    @SuppressWarnings("deprecation")
+    private void pickFile(Intent intent, int code) {
+        try {
+            startActivityForResult(intent, code);
+        } catch (RuntimeException e) {
+            say("เครื่องนี้ไม่มีแอปเลือกไฟล์");
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri file = data.getData();
+        try {
+            if (code == CERT_IN) {
+                ByteArrayOutputStream all = new ByteArrayOutputStream();
+                try (InputStream in = getContentResolver().openInputStream(file)) {
+                    byte[] part = new byte[8192];
+                    for (int n; (n = in.read(part)) > 0 && all.size() < 1000000; ) all.write(part, 0, n);
+                }
+                mCertFile = all.toByteArray();
+                mCertName = "dogskin.p12";
+                try (Cursor c = getContentResolver().query(file, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst() && c.getString(0) != null) mCertName = c.getString(0);
+                }
+                readCertificate(null);
+            } else if (code == CERT_OUT && sCertOut >= 0) {
+                byte[] bytes = mDatabase.getCertificateData(sCertOut);
+                sCertOut = -1;
+                if (bytes == null) throw new IOException("gone");
+                try (OutputStream out = getContentResolver().openOutputStream(file)) {
+                    out.write(bytes);
+                }
+                say("สำรองใบรับรองแล้ว เก็บไฟล์ไว้ให้ดี อย่าส่งให้คนอื่น");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "file: " + e);
+            say(code == CERT_IN ? "อ่านไฟล์นี้ไม่ได้" : "บันทึกไฟล์ไม่ได้ ลองเลือกที่เก็บอื่น");
+        }
+    }
+
+    /** password null: the first try, most files have none. */
+    private void readCertificate(String password) {
+        if (mCertFile == null) return;
+        try {
+            KeyStore store = KeyStore.getInstance("PKCS12", new BouncyCastleProvider());
+            try {
+                store.load(new ByteArrayInputStream(mCertFile), password == null ? new char[0] : password.toCharArray());
+            } catch (Exception e) {
+                // such a file begins with 0x30; one that does and still cannot be read has a password
+                if (mCertFile.length < 100 || mCertFile[0] != 0x30) throw e;
+                if (password == null && !mReady) mCertAsk = true;
+                else js("certPw", new JSONObject().put("n", mCertName).put("bad", password != null));
+                return;
+            }
+            boolean key = false;
+            for (java.util.Enumeration<String> i = store.aliases(); i.hasMoreElements(); ) key |= store.isKeyEntry(i.nextElement());
+            if (!key) throw new IOException("no key in it");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            store.store(out, new char[0]);
+            mDatabase.addCertificate(mCertName, out.toByteArray());
+            mCertFile = null;
+            init();
+            say("นำเข้าใบรับรองแล้ว แตะที่ใบนั้นเพื่อใช้");
+        } catch (Exception e) {
+            Log.w(TAG, "certificate: " + e);
+            mCertFile = null;
+            say("ไฟล์นี้ไม่ใช่ใบรับรอง ต้องเป็นไฟล์ .p12 หรือ .pfx");
         }
     }
 

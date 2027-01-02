@@ -24,6 +24,10 @@ public final class DogskinVoice {
 
     public synchronized void process(short[] frame, int size) {
         if (size != N) return;
+        if (DogskinConfig.light) {
+            release();
+            return;
+        }
         for (int i = 0; i < N; i++) mPcm[i] = frame[i];
         if (DogskinConfig.echo) mEcho.process(mPcm, now());
 
@@ -88,7 +92,7 @@ public final class DogskinVoice {
 
     /** Playback thread: what the phone plays right now. */
     public static void played(short[] stereo, int frames) {
-        if (DogskinConfig.echo) DogskinEcho.played(stereo, frames, now());
+        if (DogskinConfig.echo && !DogskinConfig.light && !DogskinConfig.micOff) DogskinEcho.played(stereo, frames, now());
     }
 
     public synchronized void release() {

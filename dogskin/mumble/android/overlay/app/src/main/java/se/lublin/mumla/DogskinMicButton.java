@@ -25,6 +25,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
@@ -69,7 +70,7 @@ public final class DogskinMicButton {
     }
 
     private static final int OFF = 0xE6C62828, READY = 0xCC1B1B1B, TALK = 0xF02E9E3A, GAME_OFF = 0xCC6B6B6B;
-    private static final int TICK_MS = 120;
+    private static final int TICK_MS = 200, ASLEEP_MS = 1500;
 
     /** The one of the running voice service, for the app window. */
     private static java.lang.ref.WeakReference<DogskinMicButton> sCurrent = new java.lang.ref.WeakReference<>(null);
@@ -78,6 +79,7 @@ public final class DogskinMicButton {
     private final Host mHost;
     private final WindowManager mWindows;
     private final SharedPreferences mPrefs;
+    private final PowerManager mPower;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final GradientDrawable mCircle = new GradientDrawable();
     private ImageView mView;
@@ -89,6 +91,7 @@ public final class DogskinMicButton {
     private ImageView mVoice;
     private WindowManager.LayoutParams mVoiceParams;
     private LinearLayout mPanel;
+    private int mScreenX, mScreenY;
     private String mVoiceShown = "";
     private final SharedPreferences.OnSharedPreferenceChangeListener mVoiceChanged = (p, key) -> {
         if (key != null && key.startsWith("ds_fx")) voices();
@@ -98,8 +101,12 @@ public final class DogskinMicButton {
         @Override
         public void run() {
             if (mView == null) return;
-            paint();
-            mHandler.postDelayed(this, TICK_MS);
+            boolean awake = mPower == null || mPower.isInteractive(); // nobody looks at it with the screen off
+            if (awake) {
+                paint();
+                turned();
+            }
+            mHandler.postDelayed(this, awake ? TICK_MS : ASLEEP_MS);
         }
     };
 
@@ -108,6 +115,7 @@ public final class DogskinMicButton {
         mHost = host;
         mWindows = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         mPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+        mPower = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         sCurrent = new java.lang.ref.WeakReference<>(this);
     }
 
@@ -235,6 +243,25 @@ public final class DogskinMicButton {
         }
     }
 
+    /** Where the mic button really is: a place kept from the upright screen can lie outside of the turned one. */
+    private int atX() {
+        return Math.max(0, Math.min(mParams.x, screen().x - mParams.width));
+    }
+
+    private int atY() {
+        return Math.max(0, Math.min(mParams.y, screen().y - mParams.height));
+    }
+
+    /** The phone was turned: the voices go with the mic button. */
+    private void turned() {
+        Point s = screen();
+        if (s.x == mScreenX && s.y == mScreenY) return;
+        mScreenX = s.x;
+        mScreenY = s.y;
+        closePanel();
+        moveVoice();
+    }
+
     private WindowManager.LayoutParams window(int w, int h, int more) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(w, h, mParams.type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | more, PixelFormat.TRANSLUCENT);
@@ -276,9 +303,9 @@ public final class DogskinMicButton {
 
     /** Below the mic button, or above it at the lower edge of the screen. */
     private void placeVoice() {
-        int gap = dp(6), below = mParams.y + mParams.height + gap;
-        mVoiceParams.x = Math.max(0, mParams.x + (mParams.width - mVoiceParams.width) / 2);
-        mVoiceParams.y = below + mVoiceParams.height <= screen().y ? below : Math.max(0, mParams.y - gap - mVoiceParams.height);
+        int gap = dp(6), y = atY(), below = y + mParams.height + gap;
+        mVoiceParams.x = Math.max(0, atX() + (mParams.width - mVoiceParams.width) / 2);
+        mVoiceParams.y = below + mVoiceParams.height <= screen().y ? below : Math.max(0, y - gap - mVoiceParams.height);
     }
 
     private void moveVoice() {
@@ -307,13 +334,41 @@ public final class DogskinMicButton {
         mPanel = null;
     }
 
+    /** Where the voices fit without covering the two buttons: {tiles in a row, x, y, width, height}. */
+    private int[] room(int count, int tileW, int tileH, int edge) {
+        Point s = screen();
+        int gap = dp(8), best = count <= 4 ? count : count <= 6 ? 3 : count <= 8 ? 4 : 5;
+        int left = Math.min(atX(), mVoiceParams.x), right = Math.max(atX() + mParams.width, mVoiceParams.x + mVoiceParams.width);
+        int top = Math.min(atY(), mVoiceParams.y), bottom = Math.max(atY() + mParams.height, mVoiceParams.y + mVoiceParams.height);
+        // beside them if it does not become a thin tower, then above or below, then a tower
+        for (int step = 0; step < 3; step++) {
+            for (int across = best; across >= 1; across--) {
+                int w = across * tileW + edge, h = (count + across - 1) / across * tileH + edge;
+                if (w > s.x || h > s.y) continue;
+                if (step == 1) {
+                    int x = Math.max(0, Math.min(s.x - w, (left + right - w) / 2));
+                    if (bottom + gap + h <= s.y) return new int[]{across, x, bottom + gap, w, h};
+                    if (top - gap - h >= 0) return new int[]{across, x, top - gap - h, w, h};
+                } else if (step == 2 || across >= Math.min(3, best)) {
+                    int y = Math.max(0, Math.min(s.y - h, top));
+                    if (right + gap + w <= s.x) return new int[]{across, right + gap, y, w, h};
+                    if (left - gap - w >= 0) return new int[]{across, left - gap - w, y, w, h};
+                }
+            }
+        }
+        // a very small screen: on top of them, it closes with the next touch
+        int across = Math.max(1, Math.min(best, (s.x - edge) / tileW)), w = across * tileW + edge, h = (count + across - 1) / across * tileH + edge;
+        return new int[]{across, Math.max(0, (s.x - w) / 2), Math.max(0, s.y - h), w, h};
+    }
+
     private void openPanel() {
         closePanel();
         if (mVoice == null) return;
         final List<DogskinPrefs.Quick> all = DogskinPrefs.quick(mPrefs);
         int[] now = DogskinPrefs.voiceNow(mPrefs);
-        int cell = dp(76), across = all.size() <= 4 ? Math.max(1, all.size()) : all.size() <= 6 ? 3 : all.size() <= 8 ? 4 : 5, pad = dp(8);
-        across = Math.max(1, Math.min(across, (screen().x - 2 * pad) / (cell + dp(6))));
+        int cell = dp(76), pad = dp(8);
+        int[] place = room(all.size(), cell + dp(6), dp(76), 2 * pad);
+        int across = place[0];
         LinearLayout panel = new LinearLayout(mContext);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(pad, pad, pad, pad);
@@ -357,13 +412,9 @@ public final class DogskinMicButton {
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) mHandler.post(this::closeOutside);
             return false;
         });
-        int w = across * (cell + dp(6)) + 2 * pad, h = (all.size() + across - 1) / across * dp(76) + 2 * pad;
-        WindowManager.LayoutParams p = window(w, h, WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
-        Point s = screen();
-        int right = Math.max(mParams.x + mParams.width, mVoiceParams.x + mVoiceParams.width) + dp(8);
-        int left = Math.min(mParams.x, mVoiceParams.x) - dp(8) - w;
-        p.x = right + w <= s.x ? right : Math.max(0, left);
-        p.y = Math.max(0, Math.min(s.y - h, mParams.y));
+        WindowManager.LayoutParams p = window(place[3], place[4], WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
+        p.x = place[1];
+        p.y = place[2];
         try {
             mWindows.addView(panel, p);
         } catch (RuntimeException e) {
@@ -424,8 +475,8 @@ public final class DogskinMicButton {
                 case MotionEvent.ACTION_DOWN:
                     mStartX = e.getRawX();
                     mStartY = e.getRawY();
-                    mFromX = mParams.x;
-                    mFromY = mParams.y;
+                    mFromX = atX();
+                    mFromY = atY();
                     mMoved = false;
                     return true;
                 case MotionEvent.ACTION_MOVE: {
@@ -453,8 +504,10 @@ public final class DogskinMicButton {
     }
 
     private void move(int x, int y) {
-        mParams.x = Math.max(0, x);
-        mParams.y = Math.max(0, y);
+        mParams.x = x;
+        mParams.y = y;
+        mParams.x = atX();
+        mParams.y = atY();
         if (mView != null) mWindows.updateViewLayout(mView, mParams);
         moveVoice();
     }
@@ -479,8 +532,8 @@ public final class DogskinMicButton {
                 case MotionEvent.ACTION_DOWN:
                     mStartX = e.getRawX();
                     mStartY = e.getRawY();
-                    mFromX = mParams.x;
-                    mFromY = mParams.y;
+                    mFromX = atX();
+                    mFromY = atY();
                     mMoved = false;
                     if (!mHost.pushToTalk()) {
                         mDrag = true;

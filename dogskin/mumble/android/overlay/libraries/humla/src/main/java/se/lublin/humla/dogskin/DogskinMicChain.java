@@ -64,6 +64,11 @@ public final class DogskinMicChain {
         DogskinTry.feed(frame, n, mRate);
     }
 
+    /** The mic is switched off and nobody looks at the meter: nothing to work out. */
+    public void rest() {
+        DogskinTry.meter(0);
+    }
+
     /** The voice changer, if it is on. Nothing happens to the sound otherwise. */
     public void change(short[] frame, int n) {
         DogskinFx.Params p = DogskinConfig.fx;

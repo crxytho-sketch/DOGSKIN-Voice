@@ -22,7 +22,7 @@ public final class DogskinTry {
     private static volatile int sState = IDLE;
     private static volatile long sStateUntil;
     private static volatile float sMeter;
-    private static volatile long sMeterAt;
+    private static volatile long sMeterAt, sAskedAt = -100000;
     private static volatile int sRun; // goes up with every start and stop: an old thread sees that it is no longer wanted
 
     private static final Object LOCK = new Object();
@@ -43,6 +43,11 @@ public final class DogskinTry {
         return state() != IDLE;
     }
 
+    /** Somebody records, listens or looks at the meter. */
+    public static boolean wanted() {
+        return busy() || now() - sAskedAt < 1500;
+    }
+
     public static boolean recorded() {
         synchronized (LOCK) {
             return sLength > sRate / 2;
@@ -58,6 +63,7 @@ public final class DogskinTry {
 
     /** How loud we are, in dB below the loudest (-96 = nothing), or 1 when no microphone runs. */
     public static float meterDb() {
+        sAskedAt = now();
         if (now() - sMeterAt > 400) return 1;
         return sMeter < 0.000016f ? -96 : (float) (20 * Math.log10(sMeter));
     }
