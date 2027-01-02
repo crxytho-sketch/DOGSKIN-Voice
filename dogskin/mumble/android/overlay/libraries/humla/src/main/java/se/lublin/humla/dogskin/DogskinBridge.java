@@ -45,8 +45,11 @@ public final class DogskinBridge {
     public static final class Other {
         public final float x, y, z, range, echo, delay, muffle;
         public final int mode;
+        /** Talks to us through a crystal. */
+        public final boolean call;
 
-        Other(float x, float y, float z, int mode, float range, float echo, float delay, float muffle) {
+        Other(float x, float y, float z, int mode, float range, float echo, float delay, float muffle, boolean call) {
+            this.call = call;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -297,7 +300,7 @@ public final class DogskinBridge {
                 JSONArray qe = q.optJSONArray(6);
                 others.put(norm(q.optString(0, "")), new Other(
                         f(q, 1, 0), f(q, 2, 0), f(q, 3, 0), q.optInt(4, 0), f(q, 5, 30),
-                        f(qe, 0, 0), f(qe, 1, 0.05f), f(qe, 2, 0)));
+                        f(qe, 0, 0), f(qe, 1, 0.05f), f(qe, 2, 0), q.optInt(7, 0) == 1));
             }
         }
         Map<String, Integer> volumes = new HashMap<>();

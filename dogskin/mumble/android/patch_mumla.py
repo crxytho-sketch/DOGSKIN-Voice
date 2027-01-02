@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.27.0"
-VERSION_CODE = 22700
+VERSION_NAME = "2.30.0"
+VERSION_CODE = 23000
 
 
 def patch(path: Path, pairs, count=1):
@@ -175,41 +175,6 @@ include $(BUILD_SHARED_LIBRARY)
 
     # 7. DOGSKIN settings at the top of the audio screen
     dogskin_prefs = """
-    <PreferenceCategory android:title="@string/ds_category" app:iconSpaceReserved="false">
-        <CheckBoxPreference android:key="ds_spatial" android:defaultValue="true"
-            android:title="@string/ds_spatial" android:summary="@string/ds_spatial_sum" app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_duck" android:defaultValue="true"
-            android:title="@string/ds_duck" android:summary="@string/ds_duck_sum" app:iconSpaceReserved="false"/>
-        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_output" android:defaultValue="100"
-            app:max="500" android:text="%" android:title="@string/ds_output" android:summary="@string/ds_output_sum"
-            app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_level" android:defaultValue="true"
-            android:title="@string/ds_level" android:summary="@string/ds_level_sum" app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_speaker_full" android:defaultValue="true"
-            android:title="@string/ds_speaker_full" android:summary="@string/ds_speaker_full_sum" app:iconSpaceReserved="false"/>
-    </PreferenceCategory>
-    <PreferenceCategory android:title="@string/ds_mic_category" app:iconSpaceReserved="false">
-        <CheckBoxPreference android:key="ds_mic_button" android:defaultValue="true"
-            android:title="@string/ds_mic_button" android:summary="@string/ds_mic_button_sum" app:iconSpaceReserved="false"/>
-        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_mic_button_size" android:defaultValue="52"
-            app:min="36" app:max="96" android:text="" android:title="@string/ds_mic_button_size"
-            android:summary="@string/ds_mic_button_size_sum" android:dependency="ds_mic_button" app:iconSpaceReserved="false"/>
-        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_mic_button_alpha" android:defaultValue="100"
-            app:min="20" app:max="100" android:text="%" android:title="@string/ds_mic_button_alpha"
-            android:summary="@string/ds_mic_button_alpha_sum" android:dependency="ds_mic_button" app:iconSpaceReserved="false"/>
-        <ListPreference android:key="ds_noise" android:defaultValue="-25"
-            android:entries="@array/ds_noise_names" android:entryValues="@array/ds_noise_values"
-            android:title="@string/ds_noise" android:summary="@string/ds_noise_sum" app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_echo" android:defaultValue="true"
-            android:title="@string/ds_echo" android:summary="@string/ds_echo_sum" app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_agc" android:defaultValue="true"
-            android:title="@string/ds_agc" android:summary="@string/ds_agc_sum" app:iconSpaceReserved="false"/>
-        <CheckBoxPreference android:key="ds_highpass" android:defaultValue="true"
-            android:title="@string/ds_highpass" android:summary="@string/ds_highpass_sum" app:iconSpaceReserved="false"/>
-        <se.lublin.mumla.preference.SeekBarDialogPreference android:key="ds_gate" android:defaultValue="0"
-            app:max="100" android:text="" android:title="@string/ds_gate" android:summary="@string/ds_gate_sum"
-            app:iconSpaceReserved="false"/>
-    </PreferenceCategory>
     <PreferenceCategory android:title="@string/ds_other_category" app:iconSpaceReserved="false">
         <Preference android:key="ds_about" android:title="@string/ds_about" android:summary="@string/ds_about_sum"
             app:iconSpaceReserved="false"/>
@@ -234,13 +199,6 @@ include $(BUILD_SHARED_LIBRARY)
                 return true;
             });
         }
-        androidx.preference.Preference micButton = findPreference(se.lublin.mumla.DogskinPrefs.MIC_BUTTON);
-        if (micButton != null) {
-            micButton.setOnPreferenceChangeListener((p, on) -> {
-                if (Boolean.TRUE.equals(on)) se.lublin.mumla.DogskinPrefs.askMicButton(requireActivity(), true);
-                return true;
-            });
-        }
         androidx.preference.Preference reset = findPreference(se.lublin.mumla.DogskinPrefs.RESET);
         if (reset != null) {
             reset.setOnPreferenceClickListener(p -> {
@@ -257,6 +215,47 @@ include $(BUILD_SHARED_LIBRARY)
         updateAudioDependents(getPreferenceScreen(), inputPreference.getValue());
     }"""),
     ])
+    # 7b. the DOGSKIN sound pages: first in the settings, and straight from the side menu
+    headers = res / "xml/preference_headers.xml"
+    t = headers.read_text(encoding="utf-8")
+    rows = "".join(f"""
+    <Preference app:key="ds_page_{key}"
+        app:title="@string/ds_page_{key}"
+        app:summary="@string/ds_page_{key}_sum"
+        app:fragment="se.lublin.mumla.DogskinSoundPage${cls}"
+        app:iconSpaceReserved="false" />""" for key, cls in
+        (("hear", "Hear"), ("tone", "Tone"), ("mic", "Mic"), ("change", "Change")))
+    m = re.search(r"<androidx.preference.PreferenceScreen[^>]*>", t)
+    if not m or t.count('app:title="@string/audio"') != 1:
+        sys.exit("patch_mumla: preference_headers.xml not as expected")
+    t = t[:m.end()] + rows + t[m.end():]
+    t = t.replace('app:title="@string/audio"', 'app:title="@string/ds_audio_more"\n        app:summary="@string/ds_audio_more_sum"')
+    headers.write_text(t, encoding="utf-8")
+    patch(app / "src/main/java/se/lublin/mumla/app/DrawerAdapter.java", [
+        ("    public static final int ITEM_SETTINGS = 10;\n",
+         "    public static final int ITEM_SETTINGS = 10;\n    public static final int ITEM_DOGSKIN_SOUND = 11, ITEM_DOGSKIN_VOICE = 12;\n"),
+        ("        add(new DrawerAdapter.DrawerItem(ITEM_SETTINGS,",
+         "        add(new DrawerAdapter.DrawerItem(ITEM_DOGSKIN_SOUND, context.getString(R.string.ds_drawer_sound), R.drawable.ic_action_headphones));\n"
+         "        add(new DrawerAdapter.DrawerItem(ITEM_DOGSKIN_VOICE, context.getString(R.string.ds_page_change), R.drawable.ic_action_microphone));\n"
+         "        add(new DrawerAdapter.DrawerItem(ITEM_SETTINGS,"),
+    ])
+    patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
+        ("            case DrawerAdapter.ITEM_SETTINGS:\n                Intent prefIntent = new Intent(this, SettingsActivity.class);\n",
+         "            case DrawerAdapter.ITEM_DOGSKIN_SOUND:\n            case DrawerAdapter.ITEM_DOGSKIN_VOICE:\n"
+         "            case DrawerAdapter.ITEM_SETTINGS:\n                Intent prefIntent = new Intent(this, SettingsActivity.class);\n"
+         "                if (fragmentId != DrawerAdapter.ITEM_SETTINGS)\n"
+         "                    prefIntent.putExtra(\"ds_voice\", fragmentId == DrawerAdapter.ITEM_DOGSKIN_VOICE);\n"),
+    ])
+    patch(app / "src/main/java/se/lublin/mumla/preference/SettingsActivity.java", [
+        ("        if (savedInstanceState == null) {\n            getSupportFragmentManager()\n                    .beginTransaction()\n"
+         "                    .replace(R.id.settings_container, new RootPreferenceFragment())\n",
+         "        if (savedInstanceState == null) {\n"
+         "            Fragment first = !getIntent().hasExtra(\"ds_voice\") ? new RootPreferenceFragment()\n"
+         "                    : getIntent().getBooleanExtra(\"ds_voice\", false) ? new se.lublin.mumla.DogskinSoundPage.Change()\n"
+         "                    : new se.lublin.mumla.DogskinSoundPage.Hear();\n"
+         "            getSupportFragmentManager()\n                    .beginTransaction()\n"
+         "                    .replace(R.id.settings_container, first)\n"),
+    ])
     # 8. mumble://Steve%20Gamer@host/ -> user name "Steve Gamer"
     patch(root / "libraries/humla/src/main/java/se/lublin/humla/util/MumbleURLParser.java", [
         ("            String username = matcher.group(2);\n            String password = matcher.group(4);",
@@ -271,6 +270,48 @@ include $(BUILD_SHARED_LIBRARY)
          "        }\n"
          "    }\n\n"
          "    public static Server parseURL("),
+    ])
+    # 9. the DOGSKIN window is the one that opens; the old one stays for what only it can do
+    manifest = app / "src/main/AndroidManifest.xml"
+    filters = """            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+"""
+    links = """            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="mumble" />
+            </intent-filter>
+"""
+    patch(manifest, [
+        (filters, ""),
+        (links, ""),
+        ("        <activity\n            android:name=\".app.MumlaActivity\"",
+         """        <activity
+            android:name=".DogskinActivity"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="true">
+""" + filters + links + """        </activity>
+
+        <activity\n            android:name=".app.MumlaActivity\""""),
+    ])
+    patch(app / "src/main/java/se/lublin/mumla/service/MumlaConnectionNotification.java",
+          [("new Intent(mService, MumlaActivity.class)", "new Intent(mService, se.lublin.mumla.DogskinActivity.class)")])
+    patch(app / "src/main/java/se/lublin/mumla/service/MumlaMessageNotification.java",
+          [("new Intent(mContext, MumlaActivity.class)", "new Intent(mContext, se.lublin.mumla.DogskinActivity.class)")])
+    # back from the old screen to the new one without hanging up
+    patch(app / "src/main/java/se/lublin/mumla/app/MumlaActivity.java", [
+        ("            public void handleOnBackPressed() {\n                if (mService != null && mService.isConnected()) {",
+         "            public void handleOnBackPressed() {\n                if (isTaskRoot() && mService != null && mService.isConnected()) {"),
     ])
     print("patch_mumla: DOGSKIN Voice ready in", root)
 

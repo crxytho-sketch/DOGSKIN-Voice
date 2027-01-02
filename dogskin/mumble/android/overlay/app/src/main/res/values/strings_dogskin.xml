@@ -1,34 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- DOGSKIN Voice settings (GPL-3.0). -->
 <resources>
-    <string name="ds_category">DOGSKIN – เสียงในเกม</string>
-    <string name="ds_spatial">เสียง 3D</string>
-    <string name="ds_spatial_sum">ได้ยินเสียงจากทิศที่เพื่อนยืนอยู่ (ซ้าย/ขวา/ข้างหลัง) ใส่หูฟังจะชัดสุด</string>
-    <string name="ds_duck">ลดเสียงเกมตอนมีคนพูด</string>
-    <string name="ds_duck_sum">ให้เสียงเพื่อนไม่จมเสียงเกม (เหมือน Discord)</string>
-    <string name="ds_output">ความดังเสียงเพื่อน</string>
-    <string name="ds_output_sum">100% = ปกติ ปรับได้ถึง 500%</string>
-    <string name="ds_level">ช่วยคนพูดเบา</string>
-    <string name="ds_level_sum">คนที่ไมค์เบาจะดังขึ้นเท่าคนอื่นเอง ยังดังเบาตามระยะเหมือนเดิม</string>
-    <string name="ds_speaker_full">เต็มลำโพงเมื่อไม่ใส่หูฟัง</string>
-    <string name="ds_speaker_full_sum">ไม่แยกซ้ายขวาตอนใช้ลำโพงมือถือ เสียงจะไม่ติดอยู่ข้างเดียว ใส่หูฟังแล้วกลับเป็น 3D เอง</string>
-    <string name="ds_mic_button">ปุ่มไมค์ลอยบนเกม</string>
-    <string name="ds_mic_button_sum">แตะเพื่อปิด/เปิดไมค์ทันที ลากไปวางตรงไหนก็ได้ ถ้าตั้งกดเพื่อพูด ให้กดค้างแล้วพูด (แตะ 2 ทีแล้วลากเพื่อย้าย)</string>
-    <string name="ds_mic_category">DOGSKIN – ไมค์</string>
-    <string name="ds_mic_button_size">ขนาดปุ่มไมค์ลอย</string>
-    <string name="ds_mic_button_size_sum">52 = ปกติ เล็กสุด 36 ใหญ่สุด 96</string>
-    <string name="ds_mic_button_alpha">ความชัดของปุ่มไมค์ลอย</string>
-    <string name="ds_mic_button_alpha_sum">100% = ชัดปกติ ยิ่งน้อยยิ่งใส ไม่บังเกม</string>
-    <string name="ds_noise">ตัดเสียงรบกวน</string>
-    <string name="ds_noise_sum">ระดับตัดเสียงพัดลม/แอร์/เสียงรอบตัว: %s (มีผลทันที)</string>
-    <string name="ds_echo">ตัดเสียงสะท้อนจากลำโพง</string>
-    <string name="ds_echo_sum">เอาเสียงเพื่อนที่ออกลำโพงเครื่องเราออกจากไมค์ เพื่อนจะได้ไม่ได้ยินเสียงตัวเองย้อนกลับ</string>
-    <string name="ds_agc">ปรับเสียงไมค์อัตโนมัติ</string>
-    <string name="ds_agc_sum">พูดเบาก็ดังขึ้น พูดดังก็ไม่แตก (มีผลทันที)</string>
-    <string name="ds_highpass">ตัดเสียงทุ้มกวนใจ</string>
-    <string name="ds_highpass_sum">ตัดเสียงลม เสียงกระแทกโต๊ะ เสียงหึ่ง</string>
-    <string name="ds_gate">ประตูเสียง (Noise gate)</string>
-    <string name="ds_gate_sum">เสียงที่เบากว่าระดับนี้จะไม่ถูกส่งออกไป 0 = ปิด ถ้าเพื่อนไม่ได้ยินเรา ให้ลดลง</string>
+    <string name="ds_page_hear">เสียงที่ได้ยิน</string>
+    <string name="ds_page_hear_sum">โหมดสำเร็จรูป ความดังแต่ละแบบ</string>
+    <string name="ds_page_tone">โทนเสียง</string>
+    <string name="ds_page_tone_sum">ทุ้ม แหลม 3D ซ้ายขวา และปรับทีละคน</string>
+    <string name="ds_page_mic">ไมค์ของฉัน</string>
+    <string name="ds_page_mic_sum">ความดังไมค์ ตัดเสียงรบกวน ลองฟังเสียงตัวเอง ปุ่มลอย</string>
+    <string name="ds_page_change">เปลี่ยนเสียง</string>
+    <string name="ds_page_change_sum">เสียงผู้หญิง เด็ก ยักษ์ หุ่นยนต์ และปรับเอง</string>
+    <string name="ds_drawer_sound">ปรับเสียง</string>
+    <string name="ds_audio_more">เสียงขั้นสูง</string>
+    <string name="ds_audio_more_sum">ปุ่มกดพูด คุณภาพเสียง เกี่ยวกับแอป และรีเซ็ต</string>
     <string name="ds_other_category">DOGSKIN – อื่นๆ</string>
     <string name="ds_about">เกี่ยวกับ DOGSKIN Voice</string>
     <string name="ds_about_sum">เครดิต สัญญาอนุญาต ข้อมูลที่ใช้ กติกาเสียง และติดต่อผู้ดูแล</string>
@@ -37,18 +20,4 @@
     <string name="ds_reset_confirm">ลบทุกอย่างในแอปแล้วปิดแอปเลยไหม? เปิดแอปใหม่จะเหมือนเพิ่งลง</string>
     <string name="ds_reset_yes">ลบทั้งหมด</string>
     <string name="ds_cancel">ยกเลิก</string>
-    <string-array name="ds_noise_names">
-        <item>ปิด</item>
-        <item>เบา</item>
-        <item>กลาง (แนะนำ)</item>
-        <item>แรง</item>
-        <item>แรงมาก</item>
-    </string-array>
-    <string-array name="ds_noise_values" translatable="false">
-        <item>0</item>
-        <item>-15</item>
-        <item>-25</item>
-        <item>-35</item>
-        <item>-45</item>
-    </string-array>
 </resources>

@@ -21,6 +21,7 @@ import java.util.Set;
 
 import se.lublin.humla.dogskin.DogskinBridge;
 import se.lublin.humla.dogskin.DogskinConfig;
+import se.lublin.humla.dogskin.DogskinFx;
 import se.lublin.humla.protocol.AudioHandler;
 
 public class SpatialMixer {
@@ -69,6 +70,49 @@ public class SpatialMixer {
     private final float[] mLevel = new float[2];
     private static final float LIMIT = 0.95f;
 
+    /** Everybody heard since the app was started: normalized name -> name as they write it. For the volume of single people. */
+    private static final Map<String, String> HEARD = new java.util.LinkedHashMap<>();
+
+    private static void heard(String name, String shown) {
+        synchronized (HEARD) {
+            if (!HEARD.containsKey(name) && HEARD.size() < 200) HEARD.put(name, shown.replace("%20", " ").replace('_', ' '));
+        }
+    }
+
+    public static Map<String, String> heard() {
+        synchronized (HEARD) {
+            return new java.util.LinkedHashMap<>(HEARD);
+        }
+    }
+
+    // bass, speech, treble
+    private final DogskinFx.Biquad[] mTone = new DogskinFx.Biquad[6];
+    private final float[] mToneSet = new float[3];
+
+    private void tone(int frames) {
+        float[] want = {DogskinConfig.bass, DogskinConfig.speech, DogskinConfig.treble};
+        for (int b = 0; b < 3; b++) {
+            if (mTone[2 * b] == null) {
+                mTone[2 * b] = new DogskinFx.Biquad();
+                mTone[2 * b + 1] = new DogskinFx.Biquad();
+            }
+            if (want[b] != mToneSet[b]) {
+                mToneSet[b] = want[b];
+                for (int c = 0; c < 2; c++) {
+                    DogskinFx.Biquad f = mTone[2 * b + c];
+                    if (want[b] == 0) f.clear();
+                    else if (b == 1) f.peak(2200, want[b], 0.7f, AudioHandler.SAMPLE_RATE);
+                    else f.shelf(b == 0, b == 0 ? 220 : 5500, want[b], AudioHandler.SAMPLE_RATE);
+                }
+            }
+            if (want[b] == 0) continue;
+            for (int c = 0; c < 2; c++) {
+                DogskinFx.Biquad f = mTone[2 * b + c];
+                for (int i = c; i < frames * 2; i += 2) mMix[i] = f.next(mMix[i]);
+            }
+        }
+    }
+
     /** Out of the phone's own speaker: no left / right. */
     public void setMono(boolean mono) {
         mMono = mono;
@@ -88,11 +132,13 @@ public class SpatialMixer {
             return g;
         }
         float level = 1f;
+        level *= o.call ? DogskinConfig.volCall : o.mode == DogskinBridge.MODE_WORLD ? DogskinConfig.volWorld
+                : o.mode == DogskinBridge.MODE_GROUP ? DogskinConfig.volGroup : DogskinConfig.volNear;
         if (o.mode == DogskinBridge.MODE_NEAR) {
             float dx = o.x - s.x, dy = o.y - s.y, dz = o.z - s.z;
             float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
             float r = Math.max(1.01f, o.range);
-            level = d <= 1f ? 1f : (d >= r ? 0f : (float) Math.pow(1f - (d - 1f) / (r - 1f), 1.6));
+            level *= d <= 1f ? 1f : (d >= r ? 0f : (float) Math.pow(1f - (d - 1f) / (r - 1f), 1.6));
             if (spatial && s.fx && d > 0.75f) {
                 double yaw = Math.toRadians(s.yaw);
                 // Minecraft: facing (-sin yaw, cos yaw) on x/z, right hand side (-cos yaw, -sin yaw)
@@ -103,8 +149,9 @@ public class SpatialMixer {
                     float side = (dx * rx + dz * rz) / h;   // +1 right, -1 left
                     float front = (dx * fx + dz * fz) / h;  // +1 ahead, -1 behind
                     float back = front < 0f ? 1f + 0.22f * front : 1f;
-                    g[0] = (1f - 0.7f * Math.max(0f, side)) * back;
-                    g[1] = (1f - 0.7f * Math.max(0f, -side)) * back;
+                    float wide = 0.7f * Math.max(0f, Math.min(1.3f, DogskinConfig.width));
+                    g[0] = (1f - wide * Math.max(0f, side)) * back;
+                    g[1] = (1f - wide * Math.max(0f, -side)) * back;
                 }
             }
             if (s.fx) {
@@ -137,7 +184,13 @@ public class SpatialMixer {
             int session = speech.getSession();
             alive.add(session);
             String name = DogskinBridge.norm(speech.getUser().getName());
+            heard(name, speech.getUser().getName());
             float[] g = gains(name, snap, spatial);
+            Float own = DogskinConfig.people.get(name);
+            if (own != null) {
+                g[0] *= own;
+                g[1] *= own;
+            }
             Voice v = mVoices.get(session);
             if (v == null) {
                 v = new Voice();
@@ -183,6 +236,16 @@ public class SpatialMixer {
             }
         }
         mVoices.keySet().retainAll(alive);
+
+        tone(frames);
+        float side = mMono ? 0 : Math.max(-1, Math.min(1, DogskinConfig.balance));
+        if (side != 0) {
+            float l = side > 0 ? 1 - side : 1, r = side < 0 ? 1 + side : 1;
+            for (int i = 0; i < frames; i++) {
+                mMix[2 * i] *= l;
+                mMix[2 * i + 1] *= r;
+            }
+        }
 
         // limiter: turns the whole mix down for as long as it is too loud, both sides alike
         final float release = (float) Math.exp(-1.0 / (0.12 * AudioHandler.SAMPLE_RATE));

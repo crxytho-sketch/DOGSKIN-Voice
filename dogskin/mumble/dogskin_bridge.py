@@ -30,7 +30,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "2.27.0"
+VERSION = "2.28.0"
 PORT = int(os.environ.get("DOGSKIN_BRIDGE_PORT", "9060"))
 KEYFILE = os.environ.get("DOGSKIN_BRIDGE_KEYFILE", "/opt/dogskin/bridge-key.txt")
 # Xbox names (one per line) that may listen to everyone from Mumble without being in the game.
@@ -294,8 +294,11 @@ class State:
                 if how is None:
                     continue
                 m, p, rng = how
-                others.append([o["n"], round(p[0], 2), round(p[1], 2), round(p[2], 2), m,
-                               round(rng, 1), [round(x, 3) for x in o["e"]]])
+                row = [o["n"], round(p[0], 2), round(p[1], 2), round(p[2], 2), m,
+                       round(rng, 1), [round(x, 3) for x in o["e"]]]
+                if in_call(me, lname, o, oname) and not o["cm"]:
+                    row.append(1)  # through the crystal: the app has its own volume for that
+                others.append(row)
             age = int((now - self.game_at) * 1000)
             return {
                 "ok": True,

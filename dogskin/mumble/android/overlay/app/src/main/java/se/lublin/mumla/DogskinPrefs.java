@@ -20,10 +20,21 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import androidx.preference.PreferenceManager;
 
 import se.lublin.humla.dogskin.DogskinConfig;
+import se.lublin.humla.dogskin.DogskinFx;
+import se.lublin.humla.dogskin.DogskinVoices;
 
 public final class DogskinPrefs {
     public static final String SPATIAL = "ds_spatial";
@@ -39,11 +50,21 @@ public final class DogskinPrefs {
     public static final String AGC = "ds_agc";
     public static final String HIGHPASS = "ds_highpass";
     public static final String GATE = "ds_gate";
+    public static final String VOL_NEAR = "ds_vol_near", VOL_WORLD = "ds_vol_world", VOL_GROUP = "ds_vol_group", VOL_CALL = "ds_vol_call";
+    public static final String BASS = "ds_bass", SPEECH = "ds_speech", TREBLE = "ds_treble";
+    public static final String WIDTH = "ds_width", BALANCE = "ds_balance";
+    /** JSON: normalized name -> percent. */
+    public static final String PEOPLE = "ds_people";
+    /** Voice changer: switched on, its values ("0,0,..."), and three saved sets. */
+    public static final String FX_ON = "ds_fx_on", FX = "ds_fx";
+    public static final String[] FX_MY = {"ds_fx_my1", "ds_fx_my2", "ds_fx_my3"};
+    /** Names of the saved sets, and voices (ids, "a,b") that can be chosen over the game; the little mask button switched on. */
+    public static final String[] FX_MY_NAME = {"ds_fx_my1_name", "ds_fx_my2_name", "ds_fx_my3_name"};
+    public static final String FX_PINS = "ds_fx_pins", FX_QUICK = "ds_fx_quick";
     public static final String RESET = "ds_reset";
     public static final String ABOUT = "ds_about";
     private static final String DISCORD = "https://discord.com/users/1445758297985781876";
-    // A direct zip download of the source (GPL-3.0 corresponding source), not the project page.
-    private static final String SOURCE_ZIP = "https://github.com/crxytho-sketch/DOGSKIN-Voice/archive/refs/heads/master.zip";
+    // The source (GPL-3.0) lies next to the app on its download page; the app itself opens no page for it.
     private static final String CRASH = "ds_last_crash";
 
     // kept so the listener is not garbage collected
@@ -148,6 +169,113 @@ public final class DogskinPrefs {
         DogskinConfig.agc = p.getBoolean(AGC, true);
         DogskinConfig.highPass = p.getBoolean(HIGHPASS, true);
         DogskinConfig.gate = Math.max(0, Math.min(100, intPref(p, GATE, 0)));
+        DogskinConfig.volNear = part(p, VOL_NEAR, 0, 300, 100);
+        DogskinConfig.volWorld = part(p, VOL_WORLD, 0, 300, 100);
+        DogskinConfig.volGroup = part(p, VOL_GROUP, 0, 300, 100);
+        DogskinConfig.volCall = part(p, VOL_CALL, 0, 300, 100);
+        DogskinConfig.width = part(p, WIDTH, 0, 130, 100);
+        float side = part(p, BALANCE, -100, 100, 0);
+        DogskinConfig.balance = Math.abs(side) < 0.04f ? 0 : side;
+        DogskinConfig.bass = part(p, BASS, -12, 12, 0) * 100;
+        DogskinConfig.speech = part(p, SPEECH, -12, 12, 0) * 100;
+        DogskinConfig.treble = part(p, TREBLE, -12, 12, 0) * 100;
+        DogskinConfig.people = people(p);
+        int[] fx = fx(p, FX);
+        DogskinFx.Params voice = Arrays.equals(fx, DogskinFx.NONE) ? null : new DogskinFx.Params(fx);
+        DogskinConfig.fxTry = voice;
+        DogskinConfig.fx = p.getBoolean(FX_ON, false) ? voice : null;
+    }
+
+    private static float part(SharedPreferences p, String key, int min, int max, int def) {
+        return Math.max(min, Math.min(max, intPref(p, key, def))) / 100f;
+    }
+
+    /** The values of a voice, always complete and within their limits. */
+    static int[] fx(SharedPreferences p, String key) {
+        int[] v = DogskinFx.NONE.clone();
+        String s = p.getString(key, null);
+        if (s == null) return v;
+        String[] parts = s.split(",");
+        for (int i = 0; i < v.length && i < parts.length; i++) {
+            try {
+                v[i] = Math.max(DogskinFx.MIN[i], Math.min(DogskinFx.MAX[i], Integer.parseInt(parts[i].trim())));
+            } catch (NumberFormatException e) {
+                // keep the neutral value
+            }
+        }
+        return v;
+    }
+
+    static String join(int[] values) {
+        StringBuilder s = new StringBuilder();
+        for (int v : values) s.append(s.length() == 0 ? "" : ",").append(v);
+        return s.toString();
+    }
+
+    /** One voice to choose over the game. */
+    static final class Quick {
+        final String picture, name; // the name of a picture, or a figure
+        final int[] values;
+
+        Quick(String picture, String name, int[] values) {
+            this.picture = picture;
+            this.name = name;
+            this.values = values;
+        }
+    }
+
+    /** Our own voice first, then the saved sets, then the pinned voices. Empty when nothing was set up. */
+    static List<Quick> quick(SharedPreferences p) {
+        List<Quick> all = new ArrayList<>();
+        for (int i = 0; i < FX_MY.length; i++) {
+            if (!p.contains(FX_MY[i])) continue;
+            String name = p.getString(FX_MY_NAME[i], "");
+            all.add(new Quick(String.valueOf(i + 1), name == null || name.trim().isEmpty() ? "ชุด " + (i + 1) : name.trim(), fx(p, FX_MY[i])));
+        }
+        String pins = p.getString(FX_PINS, "");
+        for (String id : (pins == null ? "" : pins).split(",")) {
+            DogskinVoices.Voice v = DogskinVoices.find(id.trim());
+            if (v != null && !v.id.equals("normal") && all.size() < 8) all.add(new Quick(v.id, v.name, v.values));
+        }
+        if (!all.isEmpty()) all.add(0, new Quick("normal", "เสียงเดิม", DogskinFx.NONE));
+        return all;
+    }
+
+    /** What the others hear at this moment. */
+    static int[] voiceNow(SharedPreferences p) {
+        return p.getBoolean(FX_ON, false) ? fx(p, FX) : DogskinFx.NONE.clone();
+    }
+
+    /** Heard at once: the microphone reads it with its next step of 10 ms. */
+    static void useVoice(SharedPreferences p, int[] values) {
+        p.edit().putString(FX, join(values)).putBoolean(FX_ON, !Arrays.equals(values, DogskinFx.NONE)).apply();
+    }
+
+    /** Volume of single people: normalized name -> 0..3. */
+    static Map<String, Float> people(SharedPreferences p) {
+        Map<String, Float> all = new HashMap<>();
+        try {
+            JSONObject o = new JSONObject(p.getString(PEOPLE, "{}"));
+            for (Iterator<String> i = o.keys(); i.hasNext(); ) {
+                String name = i.next();
+                all.put(name, Math.max(0, Math.min(300, o.optInt(name, 100))) / 100f);
+            }
+        } catch (JSONException e) {
+            Log.w("DogskinPrefs", "people: " + e);
+        }
+        return all;
+    }
+
+    static void setPerson(SharedPreferences p, String name, int percent) {
+        try {
+            JSONObject o = new JSONObject();
+            for (Map.Entry<String, Float> e : people(p).entrySet()) o.put(e.getKey(), Math.round(e.getValue() * 100));
+            if (percent == 100) o.remove(name);
+            else o.put(name, percent);
+            p.edit().putString(PEOPLE, o.toString()).apply();
+        } catch (JSONException e) {
+            Log.w("DogskinPrefs", "person: " + e);
+        }
     }
 
     static int intPref(SharedPreferences p, String key, int def) {
@@ -170,15 +298,17 @@ public final class DogskinPrefs {
                 + "• ดัดแปลงจาก VoiceCraft (GPL v3) โดย SineVector241, Miniontoby และผู้ร่วมพัฒนา\n"
                 + "• แอปนี้ดัดแปลงจาก Mumla และ Humla (GPL v3) โดย Daniel Lublin, Andrew Comminos และผู้ร่วมพัฒนา\n"
                 + "• เสียงผ่าน Mumble (BSD-3) โดย The Mumble Developers\n"
-                + "• ตัดเสียงรบกวนด้วย RNNoise (BSD-3) โดย Mozilla, Jean-Marc Valin, Xiph.Org Foundation, Mark Borgerding\n\n"
+                + "• ตัดเสียงรบกวนด้วย RNNoise (BSD-3) โดย Mozilla, Jean-Marc Valin, Xiph.Org Foundation, Mark Borgerding\n"
+                + "• รูปเสียงต่างๆ จาก Fluent Emoji (MIT) โดย Microsoft\n"
+                + "• ตัวหนังสือ Kanit และ Sarabun (SIL OFL 1.1) โดย Cadson Demak และ Suppakit Chalermlarp\n\n"
                 + "แอปนี้เป็นซอฟต์แวร์เสรีตามสัญญาอนุญาต GNU GPL เวอร์ชัน 3 ใช้ แก้ไข และแจกต่อได้ตามเงื่อนไขของสัญญานั้น "
                 + "โดยไม่มีการรับประกันใด ๆ ทั้งสิ้น อ่านสัญญาฉบับเต็มได้ที่ https://www.gnu.org/licenses/gpl-3.0.html "
-                + "ซอร์สโค้ดโหลดได้จากปุ่ม \"โหลดซอร์สโค้ด\" ด้านล่าง\n\n"
+                + "ซอร์สโค้ดอยู่ที่เดียวกับที่โหลดแอปนี้ หรือขอได้ฟรีจากผู้ดูแล\n\n"
                 + "ข้อมูลที่ระบบใช้\n"
                 + "• ชื่อ Xbox, ตำแหน่ง ทิศที่หัน และมิติในเกม เพื่อคำนวณว่าใครได้ยินใคร ดังแค่ไหน มาจากทางไหน\n"
                 + "• สถานะไมค์ วงไมค์ กลุ่มเสียง ระดับเสียงที่ตั้งไว้ และสภาพรอบตัว (ห้อง ถ้ำ ใต้น้ำ)\n"
                 + "• ตำแหน่งและสถานะใช้แบบสด ๆ ไม่เก็บย้อนหลัง ค่าที่ตั้งเองเก็บไว้ในโลกเกม\n"
-                + "• ไม่อัดเสียง ไม่ขายหรือส่งข้อมูลให้ใคร เสียงผ่านเซิร์ฟเวอร์เสียงในไทยไปถึงคนที่ได้ยินเท่านั้น\n"
+                + "• ไม่อัดเสียง (ปุ่มลองฟังเสียงตัวเองเก็บไว้ในเครื่องชั่วคราว ออกจากหน้านั้นแล้วหายไป) ไม่ขายหรือส่งข้อมูลให้ใคร เสียงผ่านเซิร์ฟเวอร์เสียงในไทยไปถึงคนที่ได้ยินเท่านั้น\n"
                 + "• เซิร์ฟเวอร์เสียงจดการเข้า-ออก (ชื่อและ IP) ไว้แก้ปัญหาและกันคนป่วน อยากให้ลบติดต่อผู้ดูแลได้\n\n"
                 + "กติกาเสียง\n"
                 + "• ห้ามด่า คุกคาม เหยียด หรือพูดลามก\n"
@@ -192,9 +322,12 @@ public final class DogskinPrefs {
                 .setTitle("เกี่ยวกับ DOGSKIN Voice")
                 .setMessage(text)
                 .setPositiveButton("Discord", (d, w) -> open(context, DISCORD))
-                .setNeutralButton("โหลดซอร์สโค้ด", (d, w) -> open(context, SOURCE_ZIP))
                 .setNegativeButton("ปิด", null)
                 .show();
+    }
+
+    static void contact(Context context) {
+        open(context, DISCORD);
     }
 
     private static void open(Context context, String url) {

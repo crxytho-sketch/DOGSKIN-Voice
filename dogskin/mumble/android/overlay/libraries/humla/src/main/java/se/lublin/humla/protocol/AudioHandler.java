@@ -32,6 +32,9 @@ import se.lublin.humla.audio.encoder.OpusEncoder;
 import se.lublin.humla.audio.encoder.PreprocessingEncoder;
 import se.lublin.humla.dogskin.DogskinBridge;
 import se.lublin.humla.dogskin.DogskinConfig;
+import se.lublin.humla.dogskin.DogskinFx;
+import se.lublin.humla.dogskin.DogskinMicChain;
+import se.lublin.humla.dogskin.DogskinTry;
 import se.lublin.humla.audio.encoder.ResamplingEncoder;
 import se.lublin.humla.audio.inputmode.IInputMode;
 import se.lublin.humla.exception.AudioException;
@@ -133,7 +136,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
         mInput = new AudioInput(this, mAudioSource, mSampleRate, mEchoCancellationMethod);
         mOutput = new AudioOutput(mOutputListener);
-        if (se.lublin.humla.dogskin.DogskinVoice.usable(mInput.getSampleRate())) mVoice = new se.lublin.humla.dogskin.DogskinVoice();
+        mChain = new DogskinMicChain(mInput.getSampleRate());
     }
 
     /**
@@ -246,7 +249,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         }
 
         // DOGSKIN: DogskinVoice has done this already; Speex only where that is not possible
-        if (mPreprocessorEnabled && mVoice == null) {
+        if (mPreprocessorEnabled && !mChain.cleans()) {
             encoder = new PreprocessingEncoder(encoder, FRAME_SIZE, SAMPLE_RATE);
         }
 
@@ -338,7 +341,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         synchronized (mInput) {
             mInput.shutdown();
         }
-        if (mVoice != null) mVoice.release();
+        mChain.release();
         if (mHalfDuplex && mTalking) {
             // DOGSKIN: left while talking: do not leave the phone's sound muted
             mAudioManager.setStreamMute(getAudioStream(), false);
@@ -416,65 +419,40 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         }
     }
 
-    // DOGSKIN: high-pass filter (wind / fan rumble) and noise gate state
-    private float mHpX1, mHpX2, mHpY1, mHpY2;
-    private int mHpRate;
-    private float mHpB0, mHpB1, mHpB2, mHpA1, mHpA2;
-    private int mGateHold;
-    private se.lublin.humla.dogskin.DogskinVoice mVoice;
-
-    private void dogskinFilter(short[] frame, int frameSize) {
-        int rate = mInput.getSampleRate();
-        if (DogskinConfig.highPass) {
-            if (rate != mHpRate) {
-                // RBJ biquad high-pass, 120 Hz, Q 0.707
-                double w = 2 * Math.PI * 120.0 / rate, cos = Math.cos(w), alpha = Math.sin(w) / (2 * 0.7071);
-                double a0 = 1 + alpha;
-                mHpB0 = (float) ((1 + cos) / 2 / a0);
-                mHpB1 = (float) (-(1 + cos) / a0);
-                mHpB2 = mHpB0;
-                mHpA1 = (float) (-2 * cos / a0);
-                mHpA2 = (float) ((1 - alpha) / a0);
-                mHpRate = rate;
-                mHpX1 = mHpX2 = mHpY1 = mHpY2 = 0;
-            }
-            for (int i = 0; i < frameSize; i++) {
-                float x = frame[i];
-                float y = mHpB0 * x + mHpB1 * mHpX1 + mHpB2 * mHpX2 - mHpA1 * mHpY1 - mHpA2 * mHpY2;
-                mHpX2 = mHpX1;
-                mHpX1 = x;
-                mHpY2 = mHpY1;
-                mHpY1 = y;
-                frame[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, y));
-            }
-        }
-        // echo of our own speaker, noise, even level - before anything decides whether we are talking
-        if (mVoice != null) mVoice.process(frame, frameSize);
-        int gate = DogskinConfig.gate;
-        if (gate > 0) {
-            double sum = 0;
-            for (int i = 0; i < frameSize; i++) sum += (double) frame[i] * frame[i];
-            double rms = Math.sqrt(sum / Math.max(1, frameSize)) / Short.MAX_VALUE;
-            double threshold = Math.pow(10, (-70 + 0.3 * gate) / 20.0); // 1 -> -69.7 dBFS ... 100 -> -40 dBFS, always below a normal voice
-            if (rms >= threshold) {
-                mGateHold = 20; // stay open ~200 ms after the last loud frame
-            } else if (mGateHold > 0) {
-                mGateHold--;
-            } else {
-                java.util.Arrays.fill(frame, 0, frameSize, (short) 0);
-            }
-        }
-    }
+    // DOGSKIN: cleaning and voice changer of our own voice
+    private DogskinMicChain mChain;
+    private int mTail;
+    private boolean mChanged;
 
     @Override
     public void onAudioInputReceived(short[] frame, int frameSize) {
         try {
-            dogskinFilter(frame, frameSize);
+            mChain.clean(frame, frameSize);
         } catch (Throwable t) {
             Log.w(TAG, "DOGSKIN filter: " + t);
         }
         boolean talking = mInputMode.shouldTransmit(frame, frameSize);
-        talking &= !mMuted && !DogskinConfig.micOff;
+        boolean allowed = !mMuted && !DogskinConfig.micOff && !DogskinTry.busy();
+        talking &= allowed;
+        DogskinFx.Params fx = DogskinConfig.fx;
+        if (talking) {
+            mTail = fx == null ? 0 : fx.tail();
+        } else if (allowed && mTail > 0) {
+            // the last word still has to come out of the voice changer, and its echo has to fade
+            mTail--;
+            java.util.Arrays.fill(frame, 0, frameSize, (short) 0);
+            talking = true;
+        } else {
+            mTail = 0;
+        }
+        if (fx != null || mChanged) {
+            try {
+                mChain.change(frame, frameSize);
+            } catch (Throwable t) {
+                Log.w(TAG, "DOGSKIN voice changer: " + t);
+            }
+            mChanged = fx != null;
+        }
         DogskinBridge.setTalking(talking);
 
         if (mTalking ^ talking) {
@@ -533,7 +511,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         mTalking = talking;
         // DOGSKIN: with push to talk Humla stops listening here until the button is pressed. We go on listening (nothing is
         // sent), so that noise and echo are already known when the first word comes.
-        if (!talking && mVoice == null) {
+        if (!talking && !mChain.cleans()) {
             mInputMode.waitForInput();
         }
     }
