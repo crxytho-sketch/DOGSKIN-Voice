@@ -45,6 +45,9 @@ export class Bridge {
     Talking = new Set();
     /** Lower-case name -> "pc" | "android" for players whose voice app is linked right now. */
     Linked = new Map();
+    /** Lower-case names used in the voice room by a device we do not know (somebody else, or a new phone). */
+    Unknown = new Set();
+    _confirm = new Map();
     LastError = "";
     /** The link pack says /dogskin:setup was done. */
     Configured = false;
@@ -68,6 +71,19 @@ export class Bridge {
     /** True when the link pack is running (only on a dedicated server with server-net allowed). */
     LinkPresent() {
         return Date.now() - this._lastStatus < 5000;
+    }
+    /** /dogskin:voice: the device that uses my name right now is mine. only = forget my older devices. */
+    Confirm(name, only) {
+        // Sent for a moment, not once: the link pack skips reports while a request is still running.
+        this._confirm.set(name, { only, until: Date.now() + 1500 });
+    }
+    /** {name: only} for the report, undefined when nobody typed the command. */
+    Confirmed() {
+        for (const [n, c] of this._confirm) {
+            if (Date.now() > c.until)
+                this._confirm.delete(n);
+        }
+        return this._confirm.size ? Object.fromEntries([...this._confirm].map(([n, c]) => [n, c.only])) : undefined;
     }
     Tick() {
         this._tick++;
@@ -100,6 +116,7 @@ export class Bridge {
             if (st.ok) {
                 this.Talking = new Set((st.talk ?? []).map(n => n.toLowerCase()));
                 this.Linked = new Map(Object.entries(st.cl ?? {}).map(([n, k]) => [n.toLowerCase(), k]));
+                this.Unknown = new Set((st.nv ?? []).map(n => n.toLowerCase()));
                 this._lastOk = Date.now();
                 this.LastError = "";
             }

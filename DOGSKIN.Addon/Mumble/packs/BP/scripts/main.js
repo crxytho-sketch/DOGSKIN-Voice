@@ -43,7 +43,7 @@ function Collect() {
     }
     return { fx: FxEnabled(), players };
 }
-const bridge = new Bridge(Collect);
+const bridge = new Bridge(() => ({ ...Collect(), ok: bridge.Confirmed() }));
 mic = new DogskinMic(bridge, volume);
 stone = new DogskinStone({
     Talking: p => bridge.Talking.has(p.name.toLowerCase()),

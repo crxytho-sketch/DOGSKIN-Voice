@@ -199,7 +199,7 @@ public final class DogskinMicButton {
                         gameOffToast();
                         return true;
                     }
-                    if (DogskinConfig.micOff || mHost.muted()) mHost.toggle(); // holding it means: I want to be heard
+                    if (DogskinConfig.micOff || (DogskinBridge.snapshot() == null && mHost.muted())) mHost.toggle(); // holding it means: I want to be heard
                     mHolding = true;
                     mHost.talk(true);
                     paint();

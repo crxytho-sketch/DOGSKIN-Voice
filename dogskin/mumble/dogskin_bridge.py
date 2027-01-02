@@ -16,7 +16,12 @@
 #   DOGSKIN_BRIDGE_PORT  (default 9060)
 #   DOGSKIN_BRIDGE_KEY   or DOGSKIN_BRIDGE_KEYFILE (default /opt/dogskin/bridge-key.txt)
 #
+# Who is who: the DOGSKIN Mumble server tells us who is connected (session, certificate, address, and a secret the voice app
+# made up). From then on a player's place is only given to the app that is connected under that name. A name belongs to the
+# devices its player has used while in the game; a new device waits until the player types /dogskin:voice in the game.
+#
 # GPL-3.0 - part of DOGSKIN Voice.
+import hmac
 import json
 import os
 import sys
@@ -25,11 +30,18 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "2.24.0"
+VERSION = "2.27.0"
 PORT = int(os.environ.get("DOGSKIN_BRIDGE_PORT", "9060"))
 KEYFILE = os.environ.get("DOGSKIN_BRIDGE_KEYFILE", "/opt/dogskin/bridge-key.txt")
 # Xbox names (one per line) that may listen to everyone from Mumble without being in the game.
 ADMINFILE = os.environ.get("DOGSKIN_VOICE_ADMINS", "/opt/dogskin/voice-admins.txt")
+
+# Which devices belong to a name: "name<TAB>certificate<TAB>certificate...". Delete a line to start afresh.
+DEVICEFILE = os.environ.get("DOGSKIN_VOICE_DEVICES", os.path.join(
+    os.path.dirname(KEYFILE), os.path.basename(KEYFILE).replace("bridge-key", "voice-devices", 1)
+    if "bridge-key" in os.path.basename(KEYFILE) else "voice-devices.txt"))
+MAX_DEVICES = 6       # per name, the oldest drops out
+IDLE = 30             # seconds a silent connection is kept
 
 GAME_STALE = 5.0      # seconds without add-on data -> "game offline"
 CLIENT_STALE = 3.0    # seconds without polls -> client counted as gone
@@ -94,8 +106,112 @@ def hears(me, lname, o, oname, players):
     return best[1] if best else None
 
 
+class Devices:
+    """Who is connected to the Mumble server and whether the name is really theirs. Used under STATE.lock."""
+
+    def __init__(self, path):
+        self.path = path
+        self.members = None      # None = a Mumble server that does not tell (older build): nobody is checked
+        self.known = {}          # lower name -> [certificate, ...]
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    cols = line.rstrip("\n").split("\t")
+                    if len(cols) > 1 and cols[0]:
+                        self.known[cols[0]] = [c for c in cols[1:] if c]
+        except OSError:
+            pass
+
+    def save(self):
+        try:
+            tmp = self.path + ".new"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for name, ids in sorted(self.known.items()):
+                    f.write("\t".join([name] + ids) + "\n")
+            os.replace(tmp, self.path)
+        except OSError as e:
+            print("DOGSKIN Bridge: cannot save %s: %s" % (self.path, e), file=sys.stderr, flush=True)
+
+    def set_members(self, text):
+        """ "session.certificate.key|ip|name,..." from the Mumble server."""
+        members = {}
+        for item in text.split(","):
+            try:
+                ids, ip, name = item.split("|", 2)
+                session, cert, key = ids.split(".")
+                name = norm(name)
+                members.setdefault(name, []).append({"s": int(session), "id": cert or "nocert", "key": key, "ip": plain_ip(ip)})
+            except ValueError:
+                continue
+        self.members = members
+
+    def learn(self, players):
+        """The first device a player uses while in the game is theirs."""
+        changed = False
+        for name, who in (self.members or {}).items():
+            if name in players and name not in self.known:
+                first = min(who, key=lambda m: m["s"])
+                if first["id"] != "nocert":      # an app without a certificate cannot be recognised again
+                    self.known[name] = [first["id"]]
+                    changed = True
+        if changed:
+            self.save()
+
+    def confirm(self, name, only):
+        """The player says in the game: what is connected now is me."""
+        ids = []
+        for m in (self.members or {}).get(name, []):
+            if m["id"] not in ids:
+                ids.append(m["id"])
+        if not ids:
+            return
+        old = [] if only else [i for i in self.known.get(name, []) if i not in ids]
+        new = (old + ids)[-MAX_DEVICES:]
+        if new != self.known.get(name):
+            self.known[name] = new
+            self.save()
+
+    def fine(self, name):
+        """The connections under this name that are really this player's."""
+        who = (self.members or {}).get(name, [])
+        ids = self.known.get(name)
+        if ids is None:
+            return who[:1] if len(who) < 2 else [min(who, key=lambda m: m["s"])]
+        return [m for m in who if m["id"] in ids]
+
+    def strangers(self):
+        """Sessions that use somebody else's name."""
+        out = []
+        for name, who in (self.members or {}).items():
+            good = self.fine(name)
+            out += [m["s"] for m in who if m not in good]
+        return out
+
+    def refuse(self, name, key, ip):
+        """Why this /v1/me caller gets no answer, or None."""
+        if self.members is None:
+            return None
+        if name not in self.members:
+            return "notInVoice"
+        good = self.fine(name)
+        if not good:
+            return "otherDevice"
+        for m in good:
+            if m["key"]:
+                if key and hmac.compare_digest(m["key"], key):
+                    return None
+            elif m["ip"] == ip:         # apps from before 2.27 send no secret: at least the same address
+                return None
+        return "identity"
+
+
+def plain_ip(ip):
+    return ip[7:] if ip.lower().startswith("::ffff:") and "." in ip else ip
+
+
 class State:
     def __init__(self):
+        self.dev = Devices(DEVICEFILE)
         self.lock = threading.Lock()
         self.players = {}        # lower name -> player dict from the add-on
         self.game_at = 0.0       # time of the last add-on update
@@ -132,21 +248,36 @@ class State:
             self.players = players
             self.game_at = now
             self.fx = bool(body.get("fx", True))
+            for name, only in (body.get("ok") or {}).items():
+                if norm(name) in players:
+                    self.dev.confirm(norm(name), bool(only))
+            self.dev.learn(players)
             talk = [c_name for c_name, c in self.clients.items()
                     if c["talk_until"] > now and c_name in players]
             linked = {c_name: c["kind"] for c_name, c in self.clients.items()
                       if now - c["at"] < CLIENT_STALE}
+            stranger = []
+            for n in self.dev.members or ():
+                if n in players:
+                    if not self.dev.fine(n):
+                        stranger.append(players[n]["n"])
+                    else:       # connected with an app that does not ask us itself (iPhone)
+                        linked.setdefault(n, "mumble")
         return {
             "ok": True,
             "talk": [players[n]["n"] for n in talk],
             "cl": {players[n]["n"] if n in players else n: k for n, k in linked.items()},
+            "nv": stranger,     # somebody is connected under this name with a device we do not know
         }
 
     # ------------------------------------------------------------ voice client side
-    def client_poll(self, name, talking, kind):
+    def client_poll(self, name, talking, kind, key="", ip=""):
         lname = norm(name)
         now = time.monotonic()
         with self.lock:
+            no = self.dev.refuse(lname, key, ip)
+            if no:
+                return {"ok": False, "why": no}
             c = self.clients.setdefault(lname, {"at": now, "kind": kind, "talk_until": 0.0})
             c["at"] = now
             c["kind"] = kind
@@ -177,10 +308,12 @@ class State:
                 "v": me["v"],
             }
 
-    def routes(self, talking):
+    def routes(self, talking, members=None):
         """For the Mumble server: who may hear whom right now (text, names normalized)."""
         now = time.monotonic()
         with self.lock:
+            if members is not None:
+                self.dev.set_members(members)
             for n in talking:
                 c = self.clients.get(n)
                 if c is None:
@@ -188,11 +321,18 @@ class State:
                     self.clients[n] = {"at": 0.0, "kind": "mumble", "talk_until": now + TALK_HOLD}
                 else:
                     c["talk_until"] = now + TALK_HOLD
-            if not self.game_at or now - self.game_at > GAME_STALE:
+            if not self.game_at:
                 return "off\n"
-            players = self.players
+            # the game went away (restart): nobody is in it, so nobody hears anybody until it is back
+            players = self.players if now - self.game_at <= GAME_STALE else {}
             lines = ["ok", "\t".join(["in"] + list(players.keys()))]
             admins = voice_admins()
+            if self.dev.members is not None:
+                # listening to everybody: only from a device this admin has used in the game
+                admins = [a for a in admins if a in self.dev.known]
+                blocked = self.dev.strangers()
+                if blocked:
+                    lines.append("\t".join(["x"] + [str(s) for s in blocked]))
             if admins:
                 lines.append("\t".join(["a"] + admins))
             for lname, o in players.items():
@@ -256,6 +396,7 @@ STATE = State()
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = IDLE  # a phone that lost its network never says goodbye
     disable_nagle_algorithm = True
     wbufsize = 64 * 1024  # headers + body leave in one packet (flushed after every request)
     server_version = "DOGSKIN-Bridge/" + VERSION
@@ -283,19 +424,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        q = parse_qs(url.query)
+        q = parse_qs(url.query, keep_blank_values=True)
         if url.path == "/v1/me":
             name = (q.get("n") or [""])[0].strip()
             if not name or len(name) > 64:
                 return self.send_json(400, {"ok": False, "why": "name"})
             talking = (q.get("t") or ["0"])[0] == "1"
             kind = (q.get("c") or ["pc"])[0][:12]
-            return self.send_json(200, STATE.client_poll(name, talking, kind))
+            return self.send_json(200, STATE.client_poll(
+                name, talking, kind, (q.get("k") or [""])[0], plain_ip(self.client_address[0])))
         if url.path == "/v1/routes":
             if self.client_address[0] not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
                 return self.send_json(403, {"ok": False})
             talking = [norm(n) for n in (q.get("t") or [""])[0].split(",") if n.strip()]
-            data = STATE.routes(talking).encode("utf-8")
+            data = STATE.routes(talking, q["u"][0] if "u" in q else None).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
@@ -314,7 +456,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         if url.path != "/v1/game":
             return self.send_json(404, {"ok": False})
-        if not KEY or self.headers.get("X-Dogskin-Key", "") != KEY:
+        if not KEY or not hmac.compare_digest(
+                self.headers.get("X-Dogskin-Key", "").encode(), KEY.encode()):
             return self.send_json(403, {"ok": False, "why": "key"})
         try:
             body = json.loads(raw.decode("utf-8"))

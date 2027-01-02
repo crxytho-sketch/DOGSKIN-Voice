@@ -95,6 +95,16 @@ public final class DogskinBridge {
     private static volatile String sStatus = "";
     private static Thread sThread;
     private static volatile boolean sRunning;
+    /** Made up for this connection and told only to the voice server: shows the bridge that it is really us asking. */
+    private static volatile String sKey = "";
+
+    public static String newKey() {
+        final String abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        StringBuilder key = new StringBuilder();
+        for (int i = 0; i < 32; i++) key.append(abc.charAt(random.nextInt(abc.length())));
+        return sKey = key.toString();
+    }
 
     private DogskinBridge() {
     }
@@ -182,7 +192,7 @@ public final class DogskinBridge {
                     long t0 = System.currentTimeMillis();
                     try {
                         String url = "http://" + host + ":" + port + "/v1/me?n=" + URLEncoder.encode(name, "UTF-8")
-                                + "&t=" + (sTalking ? 1 : 0) + "&c=android";
+                                + "&t=" + (sTalking ? 1 : 0) + "&c=android" + (sKey.isEmpty() ? "" : "&k=" + sKey);
                         JSONObject o = new JSONObject(get(url));
                         if (o.optBoolean("ok", false)) {
                             Snapshot s = parse(o);
@@ -203,7 +213,9 @@ public final class DogskinBridge {
                             }
                         } else {
                             sSnapshot = null;
-                            sStatus = o.optString("why", "");
+                            String why = o.optString("why", "");
+                            if (why.equals("otherDevice") && !why.equals(sStatus)) main.post(DogskinBridge::tellOtherDevice);
+                            sStatus = why;
                         }
                     } catch (Exception e) {
                         sSnapshot = null;
@@ -229,6 +241,17 @@ public final class DogskinBridge {
         sThread.setDaemon(true);
         sThread.start();
         Log.i(TAG, "bridge " + host + ":" + port + " as " + name);
+    }
+
+    private static void tellOtherDevice() {
+        android.content.Context c = DogskinConfig.appContext;
+        if (c == null) return;
+        try {
+            android.widget.Toast.makeText(c, "ชื่อนี้เคยใช้กับเครื่องอื่น ถ้าเป็นคุณ พิมพ์ /dogskin:voice ในเกมหนึ่งครั้ง",
+                    android.widget.Toast.LENGTH_LONG).show();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "toast: " + e);
+        }
     }
 
     public static synchronized void stop() {

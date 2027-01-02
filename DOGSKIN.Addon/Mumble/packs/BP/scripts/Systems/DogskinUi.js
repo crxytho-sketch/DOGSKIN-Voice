@@ -8,7 +8,7 @@ export const GREEN = "§2§2§r§f";
 export const RED = "§4§4§r§f";
 /** Which names stand on the left (title mark) and how many. The names and their pictures are in dogskin_form.json (tab_1 ... tab_5). */
 const K = (mark, tabs) => `§5§${mark}§r` + [2, 3, 4, 5].filter(i => i <= tabs).map(i => `§${i}§c§r`).join("");
-export const KIND = { mic: K("1", 5), group: K("2", 5), groups: K("3", 2), mine: K("4", 2), stone: K("6", 3), call: K("7", 2), colour: K("8", 4) };
+export const KIND = { mic: K("1", 5), group: K("2", 5), groups: K("3", 1), mine: K("4", 2), stone: K("6", 3), call: K("7", 2), colour: K("8", 4) };
 /** In front of a button or text: the page (1-5) it belongs to. */
 export function P(tab) {
     return `§${tab}§b§r`;

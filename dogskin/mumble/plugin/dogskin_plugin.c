@@ -22,6 +22,9 @@
 #ifndef MUMBLE_PLUGIN_API_MINOR_MACRO
 #	define MUMBLE_PLUGIN_API_MINOR_MACRO 0 /* API 1.0 = works with Mumble 1.4, 1.5 and newer */
 #endif
+#ifdef _WIN32
+#	define _CRT_RAND_S /* rand_s */
+#endif
 #include "MumblePlugin.h"
 
 #include <ctype.h>
@@ -82,7 +85,7 @@ static double now_s(void) {
 #endif
 
 #define DS_VERSION_MAJOR 2
-#define DS_VERSION_MINOR 2
+#define DS_VERSION_MINOR 3
 #define DS_VERSION_PATCH 0
 
 #define MAX_USERS 256   /* Mumble sessions we keep a name for (by user id) */
@@ -128,6 +131,7 @@ static struct {
 	mumble_connection_t conn;
 	mumble_userid_t localId;
 	char myName[NAME_LEN];  /* as typed in Mumble */
+	char key[33];           /* made up for this connection, told only to the voice server: it is really us who ask */
 	char host[128];
 	int port;
 	int talking;            /* local user is talking right now */
@@ -479,7 +483,7 @@ static void url_encode(const char *in, char *out, size_t n) {
 /* ------------------------------------------------------------------ poll thread */
 static void poll_once(void) {
 	static char body[65536];
-	char host[128], name[NAME_LEN], enc[3 * NAME_LEN + 1], path[300];
+	char host[128], name[NAME_LEN], enc[3 * NAME_LEN + 1], path[300], key[33];
 	int port, talking, n, wantMute = -1;
 
 	LOCK(g_lock);
@@ -491,12 +495,13 @@ static void poll_once(void) {
 	}
 	snprintf(host, sizeof(host), "%s", S.host);
 	snprintf(name, sizeof(name), "%s", S.myName);
+	snprintf(key, sizeof(key), "%s", S.key);
 	port    = S.port;
 	talking = S.talking;
 	UNLOCK(g_lock);
 
 	url_encode(name, enc, sizeof(enc));
-	snprintf(path, sizeof(path), "/v1/me?n=%s&t=%d&c=pc", enc, talking ? 1 : 0);
+	snprintf(path, sizeof(path), "/v1/me?n=%s&t=%d&c=pc%s%s", enc, talking ? 1 : 0, key[0] ? "&k=" : "", key);
 	n = http_get(host, port, path, body, (int) sizeof(body));
 
 	LOCK(g_lock);
@@ -568,9 +573,13 @@ static void *poll_thread(void *arg) {
 					snprintf(msg, sizeof(msg), "DOGSKIN: เข้าเกมก่อน (ชื่อ Mumble ต้องตรงกับชื่อ Xbox)");
 				else if (!strcmp(lastStatus, "noGame"))
 					snprintf(msg, sizeof(msg), "DOGSKIN: เซิร์ฟเกมยังไม่ส่งข้อมูลมา (/dogskin:setup)");
+				else if (!strcmp(lastStatus, "otherDevice"))
+					snprintf(msg, sizeof(msg), "DOGSKIN: ชื่อนี้เคยใช้กับเครื่องอื่น ถ้าเป็นคุณ พิมพ์ /dogskin:voice ในเกม");
+				else if (!strcmp(lastStatus, "notInVoice") || !strcmp(lastStatus, "identity"))
+					msg[0] = 0; /* for a moment, until the voice server has told the bridge about us */
 				else
 					snprintf(msg, sizeof(msg), "DOGSKIN: %s", lastStatus);
-				log_msg(msg);
+				if (msg[0]) log_msg(msg);
 			}
 		} else {
 			UNLOCK(g_lock);
@@ -768,8 +777,30 @@ uint32_t mumble_deactivateFeatures(uint32_t features) {
 	return MUMBLE_FEATURE_NONE;
 }
 
+static void new_key(char out[33]) {
+	static const char abc[] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+	unsigned char r[32];
+	int i, ok = 1;
+#ifdef _WIN32
+	for (i = 0; i < 32; i++) {
+		unsigned int v;
+		if (rand_s(&v)) ok = 0;
+		r[i] = (unsigned char) v;
+	}
+#else
+	FILE *f = fopen("/dev/urandom", "rb");
+	ok = f && fread(r, 1, sizeof(r), f) == sizeof(r);
+	if (f) fclose(f);
+#endif
+	for (i = 0; ok && i < 32; i++) out[i] = abc[r[i] % (sizeof(abc) - 1)];
+	out[ok ? 32 : 0] = 0;
+}
+
 void mumble_onServerSynchronized(mumble_connection_t connection) {
+	char key[33];
+	new_key(key);
 	LOCK(g_lock);
+	memcpy(S.key, key, sizeof(S.key));
 	S.conn            = connection;
 	S.connected       = 1;
 	S.valid           = 0;
@@ -778,6 +809,11 @@ void mumble_onServerSynchronized(mumble_connection_t connection) {
 	S.lastModeApplied = -1;
 	UNLOCK(g_lock);
 	read_users(connection);
+	if (key[0] && api.sendData) {
+		/* the DOGSKIN voice server keeps this to itself; addressed to us, so no other server shows it to anybody */
+		mumble_userid_t self = S.localId;
+		api.sendData(ownID, connection, &self, 1, (const uint8_t *) key, 32, "dogskin.key");
+	}
 	read_server(connection);
 	LOCK(g_lock);
 	if (!S.host[0]) {

@@ -400,6 +400,8 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
     }
 
     /** DOGSKIN: positions from the Minecraft add-on, for 3D sound; the mic item mutes / unmutes us. */
+    private volatile boolean mWantDeaf; // what we asked for last; the server's answer may still be on its way
+
     private void startDogskinBridge() {
         try {
             IChannel root = getRootChannel();
@@ -408,15 +410,18 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
             String[] bridge = se.lublin.humla.dogskin.DogskinBridge.findBridge(rootName, rootDescription, mServer.getHost());
             IUser self = getSessionUser();
             String name = self != null ? self.getName() : mServer.getUsername();
+            mWantDeaf = false;
+            Mumble.UserState.Builder secret = Mumble.UserState.newBuilder();
+            secret.setPluginIdentity("dogskin:" + se.lublin.humla.dogskin.DogskinBridge.newKey()); // the server tells nobody
+            getConnection().sendTCPMessage(secret.build(), HumlaTCPMessageType.UserState);
+            if (se.lublin.humla.dogskin.DogskinConfig.micOff) setSelfMuteDeafState(true, false); // muted when the app was last used
             se.lublin.humla.dogskin.DogskinBridge.start(bridge[0], Integer.parseInt(bridge[1]), name,
                     new se.lublin.humla.dogskin.DogskinBridge.Listener() {
                         @Override
                         public void onMicItem(boolean muted) {
                             if (!isSynchronized()) return;
                             try {
-                                IUser me = getSessionUser();
-                                boolean deaf = me != null && me.isSelfDeafened();
-                                setSelfMuteDeafState(muted || deaf, deaf);
+                                setSelfMuteDeafState(muted || mWantDeaf, mWantDeaf);
                             } catch (Throwable e) {
                                 Log.w(TAG, "DOGSKIN mute: " + e);
                             }
@@ -1133,6 +1138,7 @@ public class HumlaService extends Service implements IHumlaService, IHumlaSessio
     public void setSelfMuteDeafState(boolean mute, boolean deaf) {
         // DOGSKIN: the mic button of the app and the mic item in the game both have to be on
         mute = mute || se.lublin.humla.dogskin.DogskinMic.mustMute();
+        mWantDeaf = deaf;
         Mumble.UserState.Builder usb = Mumble.UserState.newBuilder();
         usb.setSelfMute(mute);
         usb.setSelfDeaf(deaf);

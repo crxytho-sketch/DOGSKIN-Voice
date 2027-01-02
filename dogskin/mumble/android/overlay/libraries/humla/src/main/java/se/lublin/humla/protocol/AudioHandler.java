@@ -124,15 +124,16 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
 
         int actualSource = audioSource;
         if (echoCancellationMethod.equals("system") /* android.media.audiofx.AcousticEchoCanceler */) {
-            // Enforce MODE_IN_COMMUNICATION for AudioManager, some AECs won't function without this.
-            AudioManager audioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
-            audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            // DOGSKIN: not MODE_IN_COMMUNICATION as in Humla. That puts the whole phone into "phone call" mode: on many phones
+            // the others then come out of the tiny earpiece or not at all, the game goes quiet and the volume keys change the
+            // wrong volume, and it was never switched back. The microphone source alone asks for echo cancelling.
             actualSource = MediaRecorder.AudioSource.VOICE_COMMUNICATION;
         }
         mAudioSource = actualSource;
 
         mInput = new AudioInput(this, mAudioSource, mSampleRate, mEchoCancellationMethod);
         mOutput = new AudioOutput(mOutputListener);
+        if (se.lublin.humla.dogskin.DogskinVoice.usable(mInput.getSampleRate())) mVoice = new se.lublin.humla.dogskin.DogskinVoice();
     }
 
     /**
@@ -244,7 +245,8 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
                 return;
         }
 
-        if (mPreprocessorEnabled) {
+        // DOGSKIN: DogskinVoice has done this already; Speex only where that is not possible
+        if (mPreprocessorEnabled && mVoice == null) {
             encoder = new PreprocessingEncoder(encoder, FRAME_SIZE, SAMPLE_RATE);
         }
 
@@ -336,6 +338,11 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         synchronized (mInput) {
             mInput.shutdown();
         }
+        if (mVoice != null) mVoice.release();
+        if (mHalfDuplex && mTalking) {
+            // DOGSKIN: left while talking: do not leave the phone's sound muted
+            mAudioManager.setStreamMute(getAudioStream(), false);
+        }
         synchronized (mOutput) {
             mOutput.stopPlaying();
         }
@@ -414,6 +421,7 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
     private int mHpRate;
     private float mHpB0, mHpB1, mHpB2, mHpA1, mHpA2;
     private int mGateHold;
+    private se.lublin.humla.dogskin.DogskinVoice mVoice;
 
     private void dogskinFilter(short[] frame, int frameSize) {
         int rate = mInput.getSampleRate();
@@ -440,12 +448,14 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
                 frame[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, y));
             }
         }
+        // echo of our own speaker, noise, even level - before anything decides whether we are talking
+        if (mVoice != null) mVoice.process(frame, frameSize);
         int gate = DogskinConfig.gate;
         if (gate > 0) {
             double sum = 0;
             for (int i = 0; i < frameSize; i++) sum += (double) frame[i] * frame[i];
             double rms = Math.sqrt(sum / Math.max(1, frameSize)) / Short.MAX_VALUE;
-            double threshold = Math.pow(10, (-70 + 0.5 * gate) / 20.0); // 1 -> -69.5 dBFS ... 100 -> -20 dBFS
+            double threshold = Math.pow(10, (-70 + 0.3 * gate) / 20.0); // 1 -> -69.7 dBFS ... 100 -> -40 dBFS, always below a normal voice
             if (rms >= threshold) {
                 mGateHold = 20; // stay open ~200 ms after the last loud frame
             } else if (mGateHold > 0) {
@@ -521,7 +531,9 @@ public class AudioHandler extends HumlaNetworkListener implements AudioInput.Aud
         }
 
         mTalking = talking;
-        if (!talking) {
+        // DOGSKIN: with push to talk Humla stops listening here until the button is pressed. We go on listening (nothing is
+        // sent), so that noise and echo are already known when the first word comes.
+        if (!talking && mVoice == null) {
             mInputMode.waitForInput();
         }
     }

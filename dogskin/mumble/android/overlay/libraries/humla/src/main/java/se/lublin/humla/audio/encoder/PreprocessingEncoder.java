@@ -49,6 +49,7 @@ public class PreprocessingEncoder implements IEncoder {
         int suppress = DogskinConfig.noiseSuppressDb;
         arg.put(suppress < 0 ? 1 : 0);
         mPreprocessor.control(Speex.SpeexPreprocessState.SPEEX_PREPROCESS_SET_DENOISE, arg);
+        arg.put(0); // DOGSKIN: unfinished in Speex, together with strong noise removal it eats the voice
         mPreprocessor.control(Speex.SpeexPreprocessState.SPEEX_PREPROCESS_SET_DEREVERB, arg);
         if (suppress < 0) {
             arg.put(Math.max(-60, suppress));

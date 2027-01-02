@@ -20,7 +20,9 @@ public final class DogskinConfig {
     public static volatile boolean micOff = false;
     /** Volume of other people, 0..5 (1 = 100 %). */
     public static volatile float outputGain = 1f;
-    /** Speex noise suppression in dB (negative), 0 = off. */
+    /** Take the voices that come out of this phone's speaker back out of the microphone. */
+    public static volatile boolean echo = true;
+    /** Noise suppression in dB (negative), 0 = off. */
     public static volatile int noiseSuppressDb = -30;
     /** Automatic mic level. */
     public static volatile boolean agc = true;

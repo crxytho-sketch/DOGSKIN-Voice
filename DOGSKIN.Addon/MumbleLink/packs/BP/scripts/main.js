@@ -103,7 +103,7 @@ system.runInterval(() => {
         }
         const data = JSON.parse(res.body);
         lastOk = Date.now();
-        Status({ ok: true, cfg: true, talk: data.talk ?? [], cl: data.cl ?? {} });
+        Status({ ok: true, cfg: true, talk: data.talk ?? [], cl: data.cl ?? {}, nv: data.nv ?? [] });
     }).catch(e => {
         busySince = 0;
         Status({ ok: false, cfg: true, err: `${e}` });

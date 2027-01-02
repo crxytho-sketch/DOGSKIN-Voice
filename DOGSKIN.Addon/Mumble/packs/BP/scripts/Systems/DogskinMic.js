@@ -47,6 +47,8 @@ const DEFAULT_RANGE = 4;
 const OLD_DEFAULT_RANGE = 30; // what players from before 2.2 had when they never picked a range
 const MAX_RANGE = 64;
 const PRESETS = [4, 8, 12, 15, 24, 32, 64];
+const MY_RANGES_KEY = "dogskin:myRanges"; // player: JSON, their own list for the quick change, unset = PRESETS
+const MY_RANGES_MAX = 5;
 const NAME_MAX = 20; // visible characters of a name in the talking list
 const RING_PARTICLE = "dogskin:ring_dot";
 const DOUBLE_SNEAK_TICKS = 12; // two sneak presses within 0.6 s
@@ -87,6 +89,7 @@ export class DogskinMic {
     _showRingUntil = new Map();
     _wasHolding = new Map();
     _deafToldAt = new Map();
+    _fullToldAt = new Map();
     _ready = new Set();
     _sneakAt = new Map();
     _wasSneaking = new Map();
@@ -175,6 +178,7 @@ export class DogskinMic {
             this._showRingUntil.delete(ev.playerId);
             this._wasHolding.delete(ev.playerId);
             this._deafToldAt.delete(ev.playerId);
+            this._fullToldAt.delete(ev.playerId);
             this._ready.delete(ev.playerId);
             this._sneakAt.delete(ev.playerId);
             this._scroll.delete(ev.playerId);
@@ -209,6 +213,18 @@ export class DogskinMic {
     static Range(player) {
         const v = player.getDynamicProperty(RANGE_KEY);
         return typeof v === "number" ? Math.min(MAX_RANGE, Math.max(1, v)) : null;
+    }
+    /** The ranges of the quick change, from narrow to wide: the player's own list, or ours. */
+    static Ranges(player) {
+        try {
+            const own = JSON.parse(player.getDynamicProperty(MY_RANGES_KEY) ?? "null");
+            if (Array.isArray(own) && own.length && own.every(v => Number.isInteger(v) && v >= 1 && v <= MAX_RANGE))
+                return own;
+        }
+        catch {
+            //Ours
+        }
+        return PRESETS;
     }
     static WorldMode(player) {
         return player.getDynamicProperty(WORLD_KEY) === true;
@@ -319,13 +335,22 @@ export class DogskinMic {
             return true;
         }
     }
+    /** False when the inventory is full: the item did not fit. */
     static Give(player, id) {
         try {
-            DogskinMic.Container(player)?.addItem(DogskinMic.MakeItem(id));
+            const inv = DogskinMic.Container(player);
+            return !!inv && inv.addItem(DogskinMic.MakeItem(id)) === undefined;
         }
         catch {
-            //Do Nothing
+            return false;
         }
+    }
+    /** The mic could not come back: say why, now and then. */
+    TellFull(player, what) {
+        if (Date.now() - (this._fullToldAt.get(player.id) ?? 0) < 30_000)
+            return;
+        this._fullToldAt.set(player.id, Date.now());
+        player.sendMessage(`§e[DOGSKIN] กระเป๋าเต็ม ${what}กลับมาไม่ได้§f เว้นช่องว่าง 1 ช่อง แล้วจะกลับมาเอง`);
     }
     GiveStarterItems(player) {
         if (!DogskinMic.Has(player, ...MIC_ITEMS)) {
@@ -334,8 +359,8 @@ export class DogskinMic {
         }
         player.setDynamicProperty(GOT_MIC_KEY, true);
         if (IsOperator(player) && player.getDynamicProperty(GOT_MENU_KEY) !== true && !DogskinMic.Has(player, GROUP_MENU)) {
-            DogskinMic.Give(player, GROUP_MENU);
-            player.setDynamicProperty(GOT_MENU_KEY, true);
+            if (DogskinMic.Give(player, GROUP_MENU))
+                player.setDynamicProperty(GOT_MENU_KEY, true); // else: again at the next visit
         }
     }
     FromCommand(origin, groups) {
@@ -349,7 +374,8 @@ export class DogskinMic {
                 void this._groups.ShowMainMenu(player).catch(() => undefined);
             }
             else if (!DogskinMic.Has(player, ...MIC_ITEMS)) {
-                DogskinMic.Give(player, MIC_OFF);
+                if (!DogskinMic.Give(player, MIC_OFF))
+                    this.TellFull(player, "ไมค์");
                 this._wasHolding.delete(player.id);
                 player.setDynamicProperty(GOT_MIC_KEY, true);
             }
@@ -386,7 +412,8 @@ export class DogskinMic {
         if (spots.length === 0) {
             if (player.getDynamicProperty(onKey) === true)
                 player.setDynamicProperty(onKey, false); // gone = off
-            DogskinMic.Give(player, give);
+            if (!DogskinMic.Give(player, give))
+                this.TellFull(player, ids === GROUP_ITEMS ? "ไมค์กลุ่ม" : "ไมค์");
             this._wasHolding.delete(player.id); // a mic landing in the hand is not "picking it up": stays off
             return;
         }
@@ -539,15 +566,15 @@ export class DogskinMic {
         this._usedAt.set(player.id, now);
         if (now - last <= 5)
             return;
-        const range = DogskinMic.HearRange(player);
+        const range = DogskinMic.HearRange(player), list = DogskinMic.Ranges(player);
         // from "ไมค์โลก" the first click only goes back to the own range
-        const to = DogskinMic.WorldMode(player) ? range : PRESETS.find(v => v > range) ?? PRESETS[0];
+        const to = DogskinMic.WorldMode(player) ? range : list.find(v => v > range) ?? list[0];
         this.SetRange(player, to);
         this.Told(player, to, "");
     }
     Told(player, range, extra) {
         this.Note(player, `§eวงไมค์ §f${range} บล็อก${extra}`, 1500);
-        player.playSound("random.click", { volume: 0.4, pitch: 0.8 + Math.max(0, PRESETS.indexOf(range)) * 0.12 });
+        player.playSound("random.click", { volume: 0.4, pitch: 0.8 + Math.max(0, DogskinMic.Ranges(player).indexOf(range)) * 0.12 });
     }
     /**
      * Hold the normal mic in the hand, keep sneaking and turn the mouse wheel (or tap the slot beside it, or the shoulder
@@ -593,11 +620,11 @@ export class DogskinMic {
         }
     }
     StepRange(player, step) {
-        const now = DogskinMic.HearRange(player);
-        let i = step > 0 ? PRESETS.findIndex(v => v > now) : PRESETS.filter(v => v < now).length - 1;
+        const now = DogskinMic.HearRange(player), list = DogskinMic.Ranges(player);
+        let i = step > 0 ? list.findIndex(v => v > now) : list.filter(v => v < now).length - 1;
         if (i >= 0)
-            i = Math.min(PRESETS.length - 1, Math.max(0, i + step - Math.sign(step)));
-        const to = i < 0 ? now : PRESETS[i];
+            i = Math.min(list.length - 1, Math.max(0, i + step - Math.sign(step)));
+        const to = i < 0 ? now : list[i];
         this.SetRange(player, to);
         this.Told(player, to, i < 0 ? step > 0 ? " §7(กว้างสุด)" : " §7(แคบสุด)" : "");
     }
@@ -689,7 +716,7 @@ export class DogskinMic {
         });
         text(5, ABOUT);
         text(2, "เปลี่ยนเร็ว: ถือไมค์แล้วคลิกขวา");
-        for (const p of PRESETS) {
+        for (const p of DogskinMic.Ranges(player)) {
             const now = !worldMode && p === range;
             add(2, now ? `${GREEN}${p} บล็อก (ใช้อยู่)` : `${p} บล็อก`, Icon(now ? "range_w" : "range"), () => {
                 this.SetRange(player, p);
@@ -697,6 +724,7 @@ export class DogskinMic {
             });
         }
         add(2, "เลือกเอง (แถบเลื่อน)", Icon("slider"), () => this.ShowCustomRange(player));
+        add(2, "ตั้งชุดเปลี่ยนเร็วของฉัน", Icon("star"), () => this.ShowMyRanges(player));
         const people = this._volume.Rows(player);
         text(3, `ผู้เล่นออนไลน์ (${people.length - 1})`);
         for (const r of people)
@@ -721,6 +749,33 @@ export class DogskinMic {
             if (Number.isFinite(value) && value >= 1)
                 this.SetRange(player, Math.min(MAX_RANGE, value));
             this.Note(player, `§eวงไมค์ §f${DogskinMic.HearRange(player)} บล็อก`);
+        })
+            .catch(() => undefined);
+    }
+    /** The player's own list for the quick change (right click, or sneak + wheel). */
+    ShowMyRanges(player) {
+        const list = DogskinMic.Ranges(player), own = list !== PRESETS;
+        const form = new ModalFormData().title(T("ชุดเปลี่ยนเร็วของฉัน"))
+            .label("§7ใช้ตอนคลิกขวาที่ไมค์ หรือย่อแล้วหมุนเมาส์\nเลื่อนเป็น 0 = ไม่ใช้ช่องนั้น ระบบเรียงจากแคบไปกว้างให้");
+        for (let i = 0; i < MY_RANGES_MAX; i++)
+            form.slider(`ระยะที่ ${i + 1} (บล็อก)`, 0, MAX_RANGE, { valueStep: 1, defaultValue: list[i] ?? 0 });
+        form.toggle("กลับไปใช้ชุดเดิมของเซิร์ฟ\n§7" + PRESETS.join(" · "), { defaultValue: false })
+            .submitButton("บันทึก")
+            .show(player)
+            .then(res => {
+            if (res.canceled || !res.formValues)
+                return;
+            const picked = [...new Set(res.formValues.filter(v => typeof v === "number").map(v => Math.round(v)).filter(v => v >= 1 && v <= MAX_RANGE))].sort((a, b) => a - b);
+            const reset = res.formValues.some(v => v === true);
+            if (!reset && !picked.length) {
+                this.Note(player, "§cต้องมีอย่างน้อย 1 ระยะ ยังใช้ชุดเดิม");
+                return;
+            }
+            // Saved as it was opened: somebody who never made a list keeps all of ours.
+            if (!reset && !own && picked.join() === PRESETS.slice(0, MY_RANGES_MAX).join())
+                return;
+            player.setDynamicProperty(MY_RANGES_KEY, reset ? undefined : JSON.stringify(picked));
+            this.Note(player, `§eเปลี่ยนเร็ว §f${DogskinMic.Ranges(player).join(" · ")}`, 3000);
         })
             .catch(() => undefined);
     }

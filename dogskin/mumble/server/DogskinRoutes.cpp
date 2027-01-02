@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cctype>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <mutex>
@@ -31,6 +32,7 @@ namespace {
 		std::unordered_set< std::string > inGame;
 		std::unordered_set< std::string > admins; // may listen to everyone from Mumble without being in the game
 		std::unordered_map< std::string, std::unordered_set< std::string > > hears; // listener -> speakers
+		std::unordered_set< unsigned int > blocked; // connected under the name of somebody else
 	};
 
 	std::mutex g_routesLock;
@@ -38,6 +40,13 @@ namespace {
 	std::mutex g_talkLock;
 	std::unordered_map< std::string, std::chrono::steady_clock::time_point > g_talk;
 	std::once_flag g_started;
+
+	struct Member {
+		std::string name, hash, ip, key;
+	};
+	std::mutex g_membersLock;
+	std::map< unsigned int, Member > g_members;
+	bool g_membersChanged = true;
 	thread_local bool t_injecting = false;
 
 	/// lower case, "%20" / "_" as spaces, no double spaces (same as the bridge and the apps)
@@ -136,6 +145,8 @@ namespace {
 				port = std::atoi(v.c_str() + colon + 1);
 		}
 		int failures = 0;
+		int sinceMembers = 1000;
+		bool linked = false; // the game has been there: from now on nobody hears everybody
 		for (;;) {
 			// who talked in the last 0.4 s
 			std::string talk;
@@ -153,9 +164,23 @@ namespace {
 					++it;
 				}
 			}
+			// who is connected: when it changes, and every 3 s in case the bridge was restarted
+			std::string members;
+			{
+				std::lock_guard< std::mutex > lock(g_membersLock);
+				if (g_membersChanged || ++sinceMembers >= 30) {
+					g_membersChanged = false;
+					sinceMembers     = 0;
+					members          = "&u=";
+					for (const auto &m : g_members) {
+						members += std::to_string(m.first) + '.' + urlEncode(m.second.hash) + '.' + urlEncode(m.second.key) + '|'
+								   + urlEncode(m.second.ip) + '|' + urlEncode(m.second.name) + ',';
+					}
+				}
+			}
 			std::string body;
 			std::shared_ptr< const Routes > next;
-			if (httpGet(host.c_str(), port, "/v1/routes?t=" + talk, body)) {
+			if (httpGet(host.c_str(), port, "/v1/routes?t=" + talk + members, body)) {
 				// text answer, one line each:  "ok"  /  "in<TAB>name<TAB>..."  /  "h<TAB>listener<TAB>speaker<TAB>..."
 				std::istringstream lines(body);
 				std::string line;
@@ -178,6 +203,9 @@ namespace {
 					} else if (kind == "a") {
 						while (std::getline(cols, name, '\t'))
 							r->admins.insert(norm(name));
+					} else if (kind == "x") {
+						while (std::getline(cols, name, '\t'))
+							r->blocked.insert(static_cast< unsigned int >(std::strtoul(name.c_str(), nullptr, 10)));
 					} else if (kind == "p" && std::getline(cols, first, '\t')) {
 						// "p<TAB>name<TAB>x<TAB>y<TAB>z" (Minecraft) -> Mumble: z flipped (left-handed, +z forward)
 						std::string x, y, z;
@@ -191,14 +219,20 @@ namespace {
 							set.insert(norm(name));
 					}
 				}
-				if (ok)
-					next = r;
+				if (ok) {
+					next   = r;
+					linked = true;
+				}
 				failures = 0;
 			} else {
 				++failures;
+				if (!members.empty())
+					sinceMembers = 1000; // it did not arrive
 			}
 			// keep the last routes through one or two missed polls, then stop filtering
-			if (next || failures > 20) {
+			if (next || failures > 20 || failures == 0) {
+				if (!next && linked)
+					next = std::make_shared< Routes >(); // the game or the bridge is away: silence, not everybody to everybody
 				std::lock_guard< std::mutex > lock(g_routesLock);
 				g_routes = next;
 			}
@@ -216,7 +250,7 @@ namespace {
 
 } // namespace
 
-bool canHear(const QString &speaker, const QString &listener) {
+bool canHear(const QString &speaker, unsigned int speakerSession, const QString &listener, unsigned int listenerSession) {
 	startOnce();
 	std::shared_ptr< const Routes > r;
 	{
@@ -224,7 +258,9 @@ bool canHear(const QString &speaker, const QString &listener) {
 		r = g_routes;
 	}
 	if (!r)
-		return true; // no game data: plain Mumble
+		return true; // never any game data: plain Mumble
+	if (r->blocked.count(speakerSession) || r->blocked.count(listenerSession))
+		return false;
 	const std::string l = norm(listener);
 	if (!r->inGame.count(l))
 		return r->admins.count(l) > 0; // not in Minecraft (or wrong name): hears nobody, unless listed as a voice admin
@@ -253,6 +289,33 @@ bool positionOf(const QString &speaker, float out[3]) {
 	return true;
 }
 
+void userJoined(unsigned int session, const QString &name, const QString &hash, const QString &ip) {
+	startOnce();
+	std::lock_guard< std::mutex > lock(g_membersLock);
+	g_members[session] = { norm(name), hash.toStdString(), ip.toStdString(), std::string() };
+	g_membersChanged   = true;
+}
+
+void userLeft(unsigned int session) {
+	std::lock_guard< std::mutex > lock(g_membersLock);
+	g_members.erase(session);
+	g_membersChanged = true;
+}
+
+void userKey(unsigned int session, const std::string &key) {
+	if (key.size() < 16 || key.size() > 64)
+		return;
+	for (char c : key)
+		if (!std::isalnum(static_cast< unsigned char >(c)))
+			return;
+	std::lock_guard< std::mutex > lock(g_membersLock);
+	const auto it = g_members.find(session);
+	if (it == g_members.end())
+		return;
+	it->second.key   = key;
+	g_membersChanged = true;
+}
+
 void setInjecting(bool on) {
 	t_injecting = on;
 }
@@ -268,8 +331,13 @@ bool sameContext(const std::string &senderContext, const std::string &receiverCo
 		   && receiverContext.compare(receiverContext.size() - tail.size(), tail.size(), tail) == 0;
 }
 
-void noteTalking(const QString &speaker) {
+void noteTalking(const QString &speaker, unsigned int session) {
 	startOnce();
+	{
+		std::lock_guard< std::mutex > lock(g_routesLock);
+		if (g_routes && g_routes->blocked.count(session))
+			return;
+	}
 	const std::string s = norm(speaker);
 	std::lock_guard< std::mutex > lock(g_talkLock);
 	g_talk[s] = std::chrono::steady_clock::now();

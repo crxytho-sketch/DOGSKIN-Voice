@@ -18,6 +18,7 @@ const EACH = 2; // game ticks between two particles
 const LIFE = 0.115; // seconds a particle lives: just longer than that
 const ABOVE = 0.8; // blocks over the head
 const PREVIEW = 20_000;
+const LEAD = 4; // ticks: how far the own icon is carried ahead while walking
 /** player id -> until when they see the icon above their own head (to try it alone, third person view) */
 const preview = new Map();
 export function PreviewHead(player) {
@@ -30,12 +31,15 @@ export class DogskinFloat {
     _list = [];
     /** player id -> { l: place, v: speed, a: change of speed, r: where games draw the player, q: r a tick ago, d: dimension } */
     _path = new Map();
+    /** player id -> { f, s: place, smoothed once and twice, v: speed, smoothed, p: the last three places of their own icon, d: dimension } */
+    _own = new Map();
     /** states: player id -> { kind (as in the name tag), talking, channel, groupId, range, online, deafened } */
     constructor(_states) {
         this._states = _states;
         system.runInterval(() => this.Update(), 1);
         world.afterEvents.playerLeave.subscribe(ev => {
             this._path.delete(ev.playerId);
+            this._own.delete(ev.playerId);
             preview.delete(ev.playerId);
         });
     }
@@ -54,12 +58,16 @@ export class DogskinFloat {
         this._path.set(p.id, n);
         return n;
     }
-    /** The curve of the next two ticks above this player's head. `own` = seen by themself: their game is ahead of us, not behind. */
-    static Curve(p, w, own) {
-        const next = (k, n) => w.l[k] + w.v[k] * n + w.a[k] * n * (n + 1) / 2;
+    /** Where games draw this player a tick ago, now and in a tick. */
+    static Next(w) {
+        const n = (k) => w.r[k] + (w.l[k] + w.v[k] - w.r[k]) / 3;
+        return [w.q, w.r, { x: n("x"), y: n("y"), z: n("z") }];
+    }
+    /** The curve of the next two ticks above this player's head; `way` = three places a tick apart. */
+    static Curve(p, way) {
         const at = {}, molang = new MolangVariableMap();
         for (const k of ["x", "y", "z"]) {
-            const [p0, p1, p2] = own ? [next(k, 1), next(k, 2), next(k, 3)] : [w.q[k], w.r[k], w.r[k] + (w.l[k] + w.v[k] - w.r[k]) / 3];
+            const [p0, p1, p2] = way.map(a => a[k]);
             const c = (p2 - 2 * p1 + p0) / 2, b = p1 - p0 - c;
             at[k] = p0;
             molang.setFloat("variable.b" + k, b);
@@ -87,6 +95,26 @@ export class DogskinFloat {
         if (other.channel === "world")
             return "world";
         return dist <= other.range + 1 ? "talk" : "idle";
+    }
+    /**
+     * The icon above one's own head. Their own game is ahead of us, and what we know of them comes in jerks: guessing where
+     * they will be made it shake. So it glides after them like a balloon, a little behind while they run, and its path is made
+     * only of places it has already been to, so one particle always starts exactly where the last one ended.
+     */
+    WalkOwn(p) {
+        const l = p.location, d = p.dimension.id, o = this._own.get(p.id);
+        const map = (f) => ({ x: f("x"), y: f("y"), z: f("z") });
+        if (!o || o.d !== d || o.tick !== this._tick - 1 || Math.hypot(l.x - o.s.x, l.y - o.s.y, l.z - o.s.z) > 8) {
+            const n = { f: l, s: l, v: { x: 0, y: 0, z: 0 }, p: [l, l, l], d, tick: this._tick };
+            this._own.set(p.id, n);
+            return n;
+        }
+        const f = map(k => o.f[k] + (l[k] - o.f[k]) / 3); // smoothed twice: once still shows every late packet
+        const s = map(k => o.s[k] + (f[k] - o.s[k]) / 3);
+        const v = map(k => k === "y" ? 0 : o.v[k] + (s[k] - o.s[k] - o.v[k]) / 6);
+        const n = { f, s, v, p: [o.p[1], o.p[2], map(k => s[k] + v[k] * LEAD)], d, tick: this._tick };
+        this._own.set(p.id, n);
+        return n;
     }
     /** The icons this viewer sees now: [player, kind]. */
     Want(viewer, players, states) {
@@ -140,13 +168,20 @@ export class DogskinFloat {
         for (const [viewer, icons] of this._list) {
             for (const [p, kind] of icons) {
                 try {
+                    if (p.id === viewer.id) {
+                        const own = this.WalkOwn(p);
+                        if (this._tick % EACH === 0 && kind) {
+                            const c = DogskinFloat.Curve(p, own.p);
+                            viewer.spawnParticle("dogskin:beat_" + kind, c.at, c.molang);
+                        }
+                        continue;
+                    }
                     const w = this._path.get(p.id), walk = w?.tick === this._tick ? w : this.Walk(p);
                     if (this._tick % EACH !== 0)
                         continue;
-                    const own = p.id === viewer.id, key = own ? "own" + p.id : p.id;
-                    let c = curves.get(key);
+                    let c = curves.get(p.id);
                     if (!c)
-                        curves.set(key, c = DogskinFloat.Curve(p, walk, own));
+                        curves.set(p.id, c = DogskinFloat.Curve(p, DogskinFloat.Next(walk)));
                     viewer.spawnParticle("dogskin:beat_" + kind, c.at, c.molang);
                 }
                 catch {

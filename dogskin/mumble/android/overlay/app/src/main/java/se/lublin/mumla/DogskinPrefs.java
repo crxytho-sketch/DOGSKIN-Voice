@@ -35,6 +35,7 @@ public final class DogskinPrefs {
     public static final String MIC_SIZE = "ds_mic_button_size";
     public static final String MIC_ALPHA = "ds_mic_button_alpha";
     public static final String NOISE = "ds_noise";
+    public static final String ECHO = "ds_echo";
     public static final String AGC = "ds_agc";
     public static final String HIGHPASS = "ds_highpass";
     public static final String GATE = "ds_gate";
@@ -69,6 +70,7 @@ public final class DogskinPrefs {
             if (previous != null) previous.uncaughtException(thread, error);
         });
         load(prefs);
+        se.lublin.humla.dogskin.DogskinMic.restore();
         sListener = (p, key) -> load(p);
         prefs.registerOnSharedPreferenceChangeListener(sListener);
     }
@@ -142,6 +144,7 @@ public final class DogskinPrefs {
             noise = -25;
         }
         DogskinConfig.noiseSuppressDb = Math.max(-60, Math.min(0, noise));
+        DogskinConfig.echo = p.getBoolean(ECHO, true);
         DogskinConfig.agc = p.getBoolean(AGC, true);
         DogskinConfig.highPass = p.getBoolean(HIGHPASS, true);
         DogskinConfig.gate = Math.max(0, Math.min(100, intPref(p, GATE, 0)));
@@ -166,7 +169,8 @@ public final class DogskinPrefs {
                 + "ซอฟต์แวร์ที่ใช้\n"
                 + "• ดัดแปลงจาก VoiceCraft (GPL v3) โดย SineVector241, Miniontoby และผู้ร่วมพัฒนา\n"
                 + "• แอปนี้ดัดแปลงจาก Mumla และ Humla (GPL v3) โดย Daniel Lublin, Andrew Comminos และผู้ร่วมพัฒนา\n"
-                + "• เสียงผ่าน Mumble (BSD-3) โดย The Mumble Developers\n\n"
+                + "• เสียงผ่าน Mumble (BSD-3) โดย The Mumble Developers\n"
+                + "• ตัดเสียงรบกวนด้วย RNNoise (BSD-3) โดย Mozilla, Jean-Marc Valin, Xiph.Org Foundation, Mark Borgerding\n\n"
                 + "แอปนี้เป็นซอฟต์แวร์เสรีตามสัญญาอนุญาต GNU GPL เวอร์ชัน 3 ใช้ แก้ไข และแจกต่อได้ตามเงื่อนไขของสัญญานั้น "
                 + "โดยไม่มีการรับประกันใด ๆ ทั้งสิ้น อ่านสัญญาฉบับเต็มได้ที่ https://www.gnu.org/licenses/gpl-3.0.html "
                 + "ซอร์สโค้ดโหลดได้จากปุ่ม \"โหลดซอร์สโค้ด\" ด้านล่าง\n\n"

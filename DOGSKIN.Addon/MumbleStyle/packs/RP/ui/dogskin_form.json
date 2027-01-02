@@ -1340,22 +1340,6 @@
               }
             },
             {
-              "groups@dogskin_form.side_name": {
-                "$tab_icon": "textures/ui/dogskin/menu/plus",
-                "$tab_text": "สร้างใหม่",
-                "bindings": [
-                  {
-                    "binding_name": "#title_text"
-                  },
-                  {
-                    "binding_type": "view",
-                    "source_property_name": "(not ((#title_text - '§5§3§r') = #title_text))",
-                    "target_property_name": "#visible"
-                  }
-                ]
-              }
-            },
-            {
               "mine@dogskin_form.side_name": {
                 "$tab_icon": "textures/ui/dogskin/menu/back",
                 "$tab_text": "ออกจากกลุ่ม",

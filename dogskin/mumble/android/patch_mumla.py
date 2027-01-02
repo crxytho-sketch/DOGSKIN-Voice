@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 APP_ID = "com.dogskin.talk"
 APP_NAME = "DOGSKIN Voice"
-VERSION_NAME = "2.25.0"
-VERSION_CODE = 22500
+VERSION_NAME = "2.27.0"
+VERSION_CODE = 22700
 
 
 def patch(path: Path, pairs, count=1):
@@ -40,6 +40,23 @@ def main(root: Path):
             dst = root / src.relative_to(HERE / "overlay")
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
+
+    # 1b. build RNNoise with the voice codecs
+    mk = root / "libraries/humla/src/main/jni/Android.mk"
+    t = mk.read_text(encoding="utf-8")
+    if "jnidogskin" not in t:
+        mk.write_text(t.rstrip("\n") + """
+
+include $(CLEAR_VARS)
+LOCAL_PATH          := $(ROOT)/dogskin
+LOCAL_MODULE        := jnidogskin
+LOCAL_SRC_FILES     := jnidogskin.c denoise.c rnn.c rnn_data.c rnn_reader.c pitch.c kiss_fft.c celt_lpc.c
+LOCAL_C_INCLUDES    := $(LOCAL_PATH)
+LOCAL_CFLAGS        := -O3 -fvisibility=hidden -Wno-format
+LOCAL_LDLIBS        := -llog -lm
+LOCAL_LDFLAGS       += "-Wl,-z,max-page-size=16384"
+include $(BUILD_SHARED_LIBRARY)
+""", encoding="utf-8")
 
     # 2. app id, version, file name
     gradle = app / "build.gradle"
@@ -183,6 +200,8 @@ def main(root: Path):
         <ListPreference android:key="ds_noise" android:defaultValue="-25"
             android:entries="@array/ds_noise_names" android:entryValues="@array/ds_noise_values"
             android:title="@string/ds_noise" android:summary="@string/ds_noise_sum" app:iconSpaceReserved="false"/>
+        <CheckBoxPreference android:key="ds_echo" android:defaultValue="true"
+            android:title="@string/ds_echo" android:summary="@string/ds_echo_sum" app:iconSpaceReserved="false"/>
         <CheckBoxPreference android:key="ds_agc" android:defaultValue="true"
             android:title="@string/ds_agc" android:summary="@string/ds_agc_sum" app:iconSpaceReserved="false"/>
         <CheckBoxPreference android:key="ds_highpass" android:defaultValue="true"

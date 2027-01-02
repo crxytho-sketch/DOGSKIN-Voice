@@ -146,9 +146,8 @@ export class DogskinGroups {
             menu.Add(1, `${g.name}\n§8${g.members.length} คน · หัวหน้า ${Short(DogskinGroups.NickOf(g, g.leader) || DogskinGroups.NameOf(g, g.leader))}`, Icon("group"), () => this.ShowGroup(player, g));
         if (room)
             menu.Add(1, GREEN + "สร้างกลุ่มใหม่", Icon("plus_w"), () => this.ShowCreate(player));
-        menu.Text(2, room ? `สร้างได้อีก ${MAX_GROUPS - groups.length} กลุ่ม` : `ครบ ${MAX_GROUPS} กลุ่มแล้ว\nลบกลุ่มเก่าก่อนถึงจะสร้างใหม่ได้`);
-        if (room)
-            menu.Add(2, GREEN + "สร้างกลุ่มใหม่", Icon("plus_w"), () => this.ShowCreate(player));
+        else
+            menu.Text(1, `ครบ ${MAX_GROUPS} กลุ่มแล้ว\nลบกลุ่มเก่าก่อนถึงจะสร้างใหม่ได้`);
         return menu.Show(player);
     }
     async ShowCreate(player) {

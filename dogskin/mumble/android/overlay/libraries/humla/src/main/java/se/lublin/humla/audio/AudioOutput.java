@@ -59,7 +59,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     private Thread mThread;
     private final Object mInactiveLock = new Object(); // Lock that the audio thread waits on when there's no audio to play. Wake when we get a frame.
     private final Lock mPacketLock;
-    private boolean mRunning = false;
+    private volatile boolean mRunning = false;
     private Handler mMainHandler;
     private AudioOutputListener mListener;
     private final SpatialMixer mMixer; // DOGSKIN: stereo 3D mixer
@@ -109,14 +109,17 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             throw new AudioInitializationException(e);
         }
 
+        mRunning = true; // DOGSKIN: before the thread runs, or an early stop would leave it playing for ever
         mThread = new Thread(this);
         mThread.start();
         return mThread;
     }
 
     public void stopPlaying() {
-        if(!mRunning)
+        if(!mRunning) {
+            mDecodeExecutorService.shutdown();
             return;
+        }
 
         mRunning = false;
         synchronized (mInactiveLock) {
@@ -128,6 +131,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             e.printStackTrace();
         }
         mThread = null;
+        mDecodeExecutorService.shutdown(); // DOGSKIN: else every reconnect leaves its decoding threads behind
 
         mPacketLock.lock();
         for(AudioOutputSpeech speech : mAudioOutputs.values()) {
@@ -149,7 +153,6 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
     public void run() {
         Log.v(TAG, "Started thread.");
         android.os.Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
-        mRunning = true;
         mAudioTrack.play();
 
         final short[] mix = new short[mBufferSize * 2]; // interleaved stereo
@@ -159,7 +162,8 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             if(fetchAudio(mix, 0, mBufferSize)) {
                 mLastAudioAt = System.currentTimeMillis();
                 if (DogskinConfig.duck) requestDuck();
-                mAudioTrack.write(mix, 0, mBufferSize * 2);
+                if (mEchoPossible) se.lublin.humla.dogskin.DogskinVoice.played(mix, mBufferSize);
+                if (mAudioTrack.write(mix, 0, mBufferSize * 2) < 0) reopenTrack();
             } else if (mDucking) {
                 // Keep the game turned down through short pauses between words.
                 if (System.currentTimeMillis() - mLastAudioAt > 900 || !DogskinConfig.duck) {
@@ -255,6 +259,35 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
         return true;
     }
 
+    /** DOGSKIN: false with headphones on a wire: nothing can come back into the microphone. */
+    private boolean mEchoPossible = true;
+
+    /** DOGSKIN: the phone took the playback away (other headphones, another sound mode): open it again instead of staying silent. */
+    @SuppressWarnings("deprecation")
+    private void reopenTrack() {
+        Log.w(TAG, "DOGSKIN: playback lost, opening it again");
+        try {
+            AudioTrack fresh = new AudioTrack(mAudioStream, AudioHandler.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO,
+                    AudioFormat.ENCODING_PCM_16BIT, Math.max(mBufferSize * 4, AudioTrack.getMinBufferSize(AudioHandler.SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)), AudioTrack.MODE_STREAM);
+            if (fresh.getState() == AudioTrack.STATE_INITIALIZED) {
+                AudioTrack old = mAudioTrack;
+                fresh.play();
+                mAudioTrack = fresh;
+                old.release();
+                return;
+            }
+            fresh.release();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "DOGSKIN reopen: " + e);
+        }
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
      * DOGSKIN: without headphones left / right makes no sense (a phone held sideways plays one side out of the tiny earpiece),
      * so the phone's own speaker gets everything in the middle. If a phone sends us to the earpiece alone, ask for the speaker.
@@ -269,6 +302,8 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
             if (android.os.Build.VERSION.SDK_INT >= 23) {
                 android.media.AudioDeviceInfo d = mAudioTrack.getRoutedDevice();
                 int type = d == null ? 0 : d.getType();
+                // 3 headset, 4 headphones, 22 USB headset
+                mEchoPossible = type != 3 && type != 4 && type != 22;
                 boolean ear = type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
                 phone = ear || type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || type == 24; // 24 = "safe" speaker
                 if (ear && DogskinConfig.speakerFull && mAudioStream != AudioManager.STREAM_VOICE_CALL && mAudioManager != null) {
@@ -333,6 +368,7 @@ public class AudioOutput implements Runnable, AudioOutputSpeech.TalkStateListene
                 } catch (NativeAudioException e) {
                     Log.v(TAG, "Failed to create audio user " + user.getName());
                     e.printStackTrace();
+                    mPacketLock.unlock(); // DOGSKIN: else nobody is heard any more
                     return;
                 }
                 Log.v(TAG, "Created audio user " + user.getName());

@@ -148,7 +148,7 @@ export async function ShowIconsForm(player) {
     };
     form.label("§l§eบนหัวคนอื่น§r\n§7เห็นเฉพาะฉัน ในระยะ 20 บล็อก")
         .toggle("เปิดไอคอนบนหัวคนอื่น", { defaultValue: d.float })
-        .toggle("ลองดูบนหัวตัวเอง\n§7ขึ้น 20 วิ หลังกดบันทึก เปลี่ยนมุมกล้องดู", { defaultValue: false });
+        .toggle("ลองดูไอคอนบนหัวตัวเอง\n§7ตามตัวเรา 20 วิ หลังกดบันทึก เปลี่ยนมุมกล้องดู", { defaultValue: false });
     const sets = [["head", HEAD_LABEL], ["mine", ICON_LABEL], ["icons", ICON_LABEL]];
     for (const [set, label] of sets) {
         if (set === "mine")
